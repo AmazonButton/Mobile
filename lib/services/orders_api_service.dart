@@ -6,6 +6,70 @@ import '../models/order_model.dart';
 import 'api_client.dart';
 import 'api_config.dart';
 
+class DeliveryQuote {
+  final bool eligible;
+  final int distanceMeters;
+  final int maxDistanceMeters;
+  final num shippingFee;
+  final String? reasonCode;
+  final String message;
+
+  const DeliveryQuote({
+    required this.eligible,
+    required this.distanceMeters,
+    required this.maxDistanceMeters,
+    required this.shippingFee,
+    required this.message,
+    this.reasonCode,
+  });
+
+  factory DeliveryQuote.fromResponse(Map<String, dynamic> response) {
+    if (response['success'] == false) {
+      throw const FormatException(
+        'Thông tin giao hàng từ máy chủ không hợp lệ',
+      );
+    }
+    final raw = response['data'];
+    if (raw is! Map) {
+      throw const FormatException('Không thể đọc thông tin giao hàng');
+    }
+    final data = Map<String, dynamic>.from(raw);
+    final eligible = data['eligible'];
+    final distance = data['distanceMeters'];
+    final maximum = data['maxDistanceMeters'];
+    final fee = data['shippingFee'];
+    bool validDistance(Object? value) =>
+        value is num &&
+        value.isFinite &&
+        value >= 0 &&
+        value == value.truncateToDouble();
+    if (eligible is! bool ||
+        !validDistance(distance) ||
+        !validDistance(maximum) ||
+        fee is! num ||
+        !fee.isFinite ||
+        fee != 0 ||
+        (eligible && (distance as num) > (maximum as num))) {
+      throw const FormatException(
+        'Thông tin giao hàng từ máy chủ không hợp lệ',
+      );
+    }
+    final serverMessage = response['message']?.toString().trim() ?? '';
+    return DeliveryQuote(
+      eligible: eligible,
+      distanceMeters: (distance as num).toInt(),
+      maxDistanceMeters: (maximum as num).toInt(),
+      shippingFee: fee,
+      reasonCode: data['reasonCode']?.toString(),
+      message: serverMessage.isNotEmpty
+          ? serverMessage
+          : eligible
+          ? 'Địa chỉ nằm trong phạm vi giao hàng miễn phí'
+          : 'Địa chỉ nằm ngoài phạm vi giao hàng',
+    );
+  }
+}
+
 class OrdersApiService {
   static final OrdersApiService _instance = OrdersApiService._internal();
   factory OrdersApiService() => _instance;
@@ -72,9 +136,10 @@ class OrdersApiService {
       var catalog = <String, Map>{};
       if (needsCatalog) {
         try {
-          catalog = await ProductsApiService()
-              .getProductMapCached()
-              .timeout(const Duration(seconds: 2), onTimeout: () => {});
+          catalog = await ProductsApiService().getProductMapCached().timeout(
+            const Duration(seconds: 2),
+            onTimeout: () => {},
+          );
         } catch (_) {
           // Product lookup must not prevent customers from viewing their orders.
         }
@@ -143,9 +208,51 @@ class OrdersApiService {
     return response['data'] ?? response;
   }
 
-  /// Đặt hàng siêu tốc 1 chạm bằng deviceId của nút bấm IoT
-  Future<Map<String, dynamic>> quickReorder({required String deviceId}) async {
+  Future<DeliveryQuote> getDeliveryQuote({
+    required String deviceId,
+    required String addressId,
+  }) async {
+    final device = deviceId.trim();
+    final address = _requiredAddressId(addressId);
+    try {
+      final response = await _client.post(
+        ApiConfig.ordersDeliveryQuote,
+        body: {'deviceId': device, 'addressId': address},
+      );
+      return DeliveryQuote.fromResponse(Map<String, dynamic>.from(response));
+    } on ApiException {
+      rethrow;
+    } catch (error) {
+      throw ApiException(
+        message: error is FormatException
+            ? error.message.toString()
+            : 'Thông tin giao hàng từ máy chủ không hợp lệ',
+        statusCode: 502,
+        errorCode: 'INVALID_DELIVERY_QUOTE_RESPONSE',
+      );
+    }
+  }
+
+  String _requiredAddressId(String addressId) {
+    final id = addressId.trim();
+    if (id.isEmpty) {
+      throw ApiException(
+        message:
+            'Vui lòng chọn hoặc thêm địa chỉ giao hàng trước khi đặt hàng.',
+        statusCode: 400,
+        errorCode: 'DELIVERY_ADDRESS_REQUIRED',
+      );
+    }
+    return id;
+  }
+
+  /// Đặt hàng siêu tốc 1 chạm bằng deviceId và địa chỉ đã lưu.
+  Future<Map<String, dynamic>> quickReorder({
+    required String deviceId,
+    required String addressId,
+  }) async {
     final id = deviceId.trim();
+    final address = _requiredAddressId(addressId);
     if (!_ordering.add(id)) {
       throw ApiException(message: 'Đang xử lý đặt hàng', statusCode: 409);
     }
@@ -153,12 +260,16 @@ class OrdersApiService {
       await StockService.instance.verify(id);
       final response = await _client.post(
         ApiConfig.ordersQuickReorder,
-        body: {'deviceId': id},
+        body: {'deviceId': id, 'addressId': address},
       );
       await StockService.instance.refreshDevice(id);
       return response;
     } catch (error) {
-      await StockService.instance.refreshDevice(id);
+      try {
+        await StockService.instance.refreshDevice(id);
+      } catch (_) {
+        // Refreshing cached stock must not replace the authoritative order error.
+      }
       if (error is ApiException &&
           error.errorCode != 'MOBILE_STOCK_UNAVAILABLE' &&
           (error.message.contains('P0007') ||
@@ -196,28 +307,6 @@ class OrdersApiService {
       body: {
         'status': status,
         if (note != null && note.isNotEmpty) 'note': note,
-      },
-    );
-    return response['data'] is Map<String, dynamic>
-        ? response['data'] as Map<String, dynamic>
-        : response;
-  }
-
-  /// Tính phí giao hàng Goong 5km freeship trực tiếp từ Backend
-  Future<Map<String, dynamic>> getDeliveryQuote({
-    required dynamic storeId,
-    String? deliveryAddress,
-    double? latitude,
-    double? longitude,
-  }) async {
-    final response = await _client.post(
-      ApiConfig.ordersDeliveryQuote,
-      body: {
-        'storeId': storeId,
-        if (deliveryAddress != null && deliveryAddress.isNotEmpty)
-          'deliveryAddress': deliveryAddress,
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
       },
     );
     return response['data'] is Map<String, dynamic>

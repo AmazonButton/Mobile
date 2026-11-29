@@ -14,7 +14,7 @@ import 'package:smart_order_button/services/orders_api_service.dart';
 
 class SuccessfulOrdersApi implements OrdersApiService {
   @override
-  Future<Map<String, dynamic>> quickReorder({required String deviceId}) async => {
+  Future<Map<String, dynamic>> quickReorder({required String deviceId, required String addressId}) async => {
     'success': true,
     'data': {'order': {'orderId': '101', 'orderCode': 'ORD-101', 'orderStatus': 'PENDING', 'createdAt': DateTime.now().toIso8601String()}},
   };
@@ -183,6 +183,7 @@ void main() {
         buttonName: 'Nút Nước',
         productName: 'Nước Lavie 20L',
         productPrice: '65.000đ',
+        addressId: '42',
       );
 
       expect(notifProvider.notifications.length, 1);
@@ -192,7 +193,7 @@ void main() {
   });
 
   group('HomeHeaderCard & NotificationSheet Widget Tests', () {
-    testWidgets('HomeHeaderCard renders notification bell with blue badge only when unreadCount > 0',
+    testWidgets('HomeHeaderCard renders notification bell with red badge only when unreadCount > 0',
         (tester) async {
       bool bellTapped = false;
 
@@ -239,7 +240,7 @@ void main() {
 
       final badge = tester.widget<Badge>(find.byType(Badge));
       expect(badge.isLabelVisible, isTrue);
-      expect(badge.backgroundColor, const Color(0xFF2563EB));
+      expect(badge.backgroundColor, const Color(0xFFEF4444));
     });
 
     testWidgets('NotificationSheet renders empty state when no notifications exist', (tester) async {

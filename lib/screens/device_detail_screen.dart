@@ -304,17 +304,25 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: offline ? const Color(0xFF94A3B8) : const Color(0xFF10B981),
+                        color: offline
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF10B981),
                         shape: BoxShape.circle,
                       ),
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      offline ? 'Chưa kết nối Wi-Fi' : 'Sẵn sàng 1 chạm',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: offline ? const Color(0xFF64748B) : const Color(0xFF059669),
+                    Expanded(
+                      child: Text(
+                        offline ? 'Chưa kết nối Wi-Fi' : 'Sẵn sàng 1 chạm',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: offline
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF059669),
+                        ),
                       ),
                     ),
                   ],
@@ -370,74 +378,120 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                 child: SafeArea(
                   top: false,
                   child: Center(
+                    heightFactor: 1,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 520),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        child: Row(
-                          children: [
-                            // Khối hiển thị Tổng tiền & Freeship
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'Tổng cộng',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w500,
-                                          color: Color(0xFF64748B),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEFF6FF),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: const Text(
-                                          'Freeship',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF2563EB),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    price,
-                                    style: const TextStyle(
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF2563EB),
-                                      letterSpacing: -0.3,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    '1 sản phẩm • Giao ngay ⚡',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFF94A3B8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            double textWidth(String text, TextStyle style) {
+                              final painter = TextPainter(
+                                text: TextSpan(text: text, style: style),
+                                textScaler: MediaQuery.textScalerOf(context),
+                                textDirection: Directionality.of(context),
+                                maxLines: 1,
+                              )..layout();
+                              return painter.width;
+                            }
 
-                            // Nút Grab Primary Action
-                            ElevatedButton(
+                            final priceWidth = textWidth(
+                              price,
+                              const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.3,
+                              ),
+                            );
+                            final summaryHeaderWidth = textWidth(
+                              'Tổng cộng Freeship',
+                              const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            );
+                            final summaryWidth = priceWidth > summaryHeaderWidth
+                                ? priceWidth
+                                : summaryHeaderWidth;
+                            final horizontalButtonWidth =
+                                textWidth(
+                                  'Đặt 1 chạm',
+                                  const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ) +
+                                18 +
+                                6 +
+                                48;
+                            final useVerticalLayout =
+                                summaryWidth + 14 + horizontalButtonWidth >
+                                constraints.maxWidth;
+                            final summary = Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  children: [
+                                    const Text(
+                                      'Tổng cộng',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEFF6FF),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Text(
+                                        'Freeship',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF2563EB),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  price,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFF2563EB),
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  '1 sản phẩm • Giao ngay ⚡',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                    color: Color(0xFF94A3B8),
+                                  ),
+                                ),
+                              ],
+                            );
+                            final orderButton = ElevatedButton(
                               onPressed: () {
                                 HapticFeedback.mediumImpact();
                                 showDeviceOrderSheet(context, device);
@@ -446,13 +500,17 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                 backgroundColor: const Color(0xFF2563EB),
                                 foregroundColor: Colors.white,
                                 elevation: 0,
-                                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: useVerticalLayout ? 16 : 24,
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                               ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
+                              child: const Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Icon(LucideIcons.zap, size: 18),
                                   SizedBox(width: 6),
@@ -466,8 +524,26 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
+                            );
+                            if (useVerticalLayout) {
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  summary,
+                                  const SizedBox(height: 10),
+                                  orderButton,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: summary),
+                                const SizedBox(width: 14),
+                                orderButton,
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -558,7 +634,11 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 6,
+                                    runSpacing: 2,
                                     children: [
                                       const Text(
                                         'Giao đến',
@@ -568,9 +648,11 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                           color: Color(0xFF64748B),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFDCFCE7),
                                           borderRadius: BorderRadius.circular(6),
@@ -608,7 +690,10 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
 
                       // ── 2. GRAB QUICK SERVICE SHORTCUTS (4 Icon Tròn Phong Cách Grab) ──
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 14,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
@@ -621,41 +706,66 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             ),
                           ],
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _GrabServiceIcon(
-                              icon: LucideIcons.zap,
-                              label: 'Đặt ngay',
-                              iconColor: const Color(0xFF2563EB),
-                              bgColor: const Color(0xFFEFF6FF),
-                              onTap: () {
-                                HapticFeedback.mediumImpact();
-                                showDeviceOrderSheet(context, device);
-                              },
-                            ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.shoppingBag,
-                              label: 'Đổi món',
-                              iconColor: const Color(0xFFEA580C),
-                              bgColor: const Color(0xFFFFF7ED),
-                              onTap: _handleChangeProduct,
-                            ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.store,
-                              label: 'Cửa hàng',
-                              iconColor: const Color(0xFF7C3AED),
-                              bgColor: const Color(0xFFF5F3FF),
-                              onTap: _handleChangeStore,
-                            ),
-                            _GrabServiceIcon(
-                              icon: LucideIcons.wifi,
-                              label: 'Cài Wi-Fi',
-                              iconColor: const Color(0xFF059669),
-                              bgColor: const Color(0xFFECFDF5),
-                              onTap: () => _showPage(_DevicePage.connection),
-                            ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textScale = MediaQuery.textScalerOf(
+                              context,
+                            ).scale(1);
+                            final minimumItemWidth = 72 * textScale;
+                            final columns = constraints.maxWidth >=
+                                    minimumItemWidth * 4
+                                ? 4
+                                : 2;
+                            final itemWidth = constraints.maxWidth / columns;
+                            return Wrap(
+                              children: [
+                                SizedBox(
+                                  width: itemWidth,
+                                  child: _GrabServiceIcon(
+                                    icon: LucideIcons.zap,
+                                    label: 'Đặt ngay',
+                                    iconColor: const Color(0xFF2563EB),
+                                    bgColor: const Color(0xFFEFF6FF),
+                                    onTap: () {
+                                      HapticFeedback.mediumImpact();
+                                      showDeviceOrderSheet(context, device);
+                                    },
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: itemWidth,
+                                  child: _GrabServiceIcon(
+                                    icon: LucideIcons.shoppingBag,
+                                    label: 'Đổi món',
+                                    iconColor: const Color(0xFFEA580C),
+                                    bgColor: const Color(0xFFFFF7ED),
+                                    onTap: _handleChangeProduct,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: itemWidth,
+                                  child: _GrabServiceIcon(
+                                    icon: LucideIcons.store,
+                                    label: 'Cửa hàng',
+                                    iconColor: const Color(0xFF7C3AED),
+                                    bgColor: const Color(0xFFF5F3FF),
+                                    onTap: _handleChangeStore,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: itemWidth,
+                                  child: _GrabServiceIcon(
+                                    icon: LucideIcons.wifi,
+                                    label: 'Cài Wi-Fi',
+                                    iconColor: const Color(0xFF059669),
+                                    bgColor: const Color(0xFFECFDF5),
+                                    onTap: () =>
+                                        _showPage(_DevicePage.connection),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
 
@@ -681,27 +791,39 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text(
-                                  'Sản phẩm gắn với nút',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
+                                const Expanded(
+                                  child: Text(
+                                    'Sản phẩm gắn với nút',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0F172A),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFEFF6FF),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFDBEAFE)),
+                                    border: Border.all(
+                                      color: const Color(0xFFDBEAFE),
+                                    ),
                                   ),
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(LucideIcons.sparkles, size: 12, color: Color(0xFF2563EB)),
+                                      Icon(
+                                        LucideIcons.sparkles,
+                                        size: 12,
+                                        color: Color(0xFF2563EB),
+                                      ),
                                       SizedBox(width: 4),
                                       Text(
                                         '1-CHẠM',
@@ -747,7 +869,8 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                 // Thông tin chi tiết món
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         product,
@@ -763,7 +886,11 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                       const SizedBox(height: 5),
                                       Row(
                                         children: [
-                                          const Icon(LucideIcons.store, size: 12, color: Color(0xFF64748B)),
+                                          const Icon(
+                                            LucideIcons.store,
+                                            size: 12,
+                                            color: Color(0xFF64748B),
+                                          ),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
@@ -786,7 +913,11 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 6),
-                                      Row(
+                                      Wrap(
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        spacing: 8,
+                                        runSpacing: 4,
                                         children: [
                                           Text(
                                             price,
@@ -797,12 +928,15 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                               letterSpacing: -0.3,
                                             ),
                                           ),
-                                          const SizedBox(width: 8),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1.5,
+                                            ),
                                             decoration: BoxDecoration(
                                               color: const Color(0xFFF1F5F9),
-                                              borderRadius: BorderRadius.circular(6),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                             ),
                                             child: const Text(
                                               'Giá chuẩn',
@@ -998,15 +1132,22 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(LucideIcons.shieldCheck, size: 18, color: Color(0xFF0284C7)),
+                                Icon(
+                                  LucideIcons.shieldCheck,
+                                  size: 18,
+                                  color: Color(0xFF0284C7),
+                                ),
                                 SizedBox(width: 8),
-                                Text(
-                                  'Cam kết dịch vụ Zero-Touch',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0369A1),
+                                Expanded(
+                                  child: Text(
+                                    'Cam kết dịch vụ Zero-Touch',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF0369A1),
+                                    ),
                                   ),
                                 ),
                               ],

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:smart_order_button/providers/device_provider.dart';
 import 'package:smart_order_button/widgets/sample_a.dart';
 import 'package:smart_order_button/screens/device_detail_screen.dart';
 
@@ -15,15 +17,17 @@ void main() {
   ];
   for (final size in sizes) {
     for (final scale in [1.0, 1.3, 2.0]) {
-      testWidgets(
-        'device detail $size scale $scale starts at top and scrolls',
-        (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          await tester.pumpWidget(
-            MaterialApp(
+      testWidgets('device detail $size scale $scale starts at top and scrolls', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          ChangeNotifierProvider(
+            create: (_) => DeviceProvider(initialDevices: []),
+            child: MaterialApp(
               home: MediaQuery(
                 data: MediaQueryData(
                   size: size,
@@ -39,36 +43,27 @@ void main() {
                 ),
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-          expect(
-            tester
-                .getTopLeft(
-                  find.text('100%').evaluate().isEmpty
-                      ? find.text('85%')
-                      : find.text('100%'),
-                )
-                .dy,
-            lessThan(150),
-          );
-          await tester.scrollUntilVisible(
-            find.text('Đổi cửa hàng'),
-            160,
-            scrollable: find.byType(Scrollable).first,
-          );
-          expect(tester.takeException(), isNull);
-          await tester.scrollUntilVisible(
-            find.text('Wi-Fi thiết bị').last,
-            120,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.tap(find.text('Wi-Fi thiết bị').last);
-          await tester.pumpAndSettle();
-          expect(find.text('Thay đổi Wi-Fi'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopLeft(find.text('Giao đến')).dy, lessThan(150));
+        await tester.scrollUntilVisible(
+          find.text('Đổi cửa hàng cung cấp'),
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          find.text('Cài đặt mạng Wi-Fi cho nút'),
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(find.text('Cài đặt mạng Wi-Fi cho nút'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cấu hình mạng Wi-Fi mới'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
     }
   }
   testWidgets(

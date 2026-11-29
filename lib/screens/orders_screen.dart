@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../models/order_model.dart';
+import '../providers/address_provider.dart';
 import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/services.dart';
@@ -80,6 +81,7 @@ class _OrdersScreenState extends State<OrdersScreen>
       if (mounted) setState(() {});
     }
   }
+
   OrderProvider _ordersProvider({bool listen = false}) {
     try {
       return Provider.of<OrderProvider>(context, listen: listen);
@@ -190,6 +192,24 @@ class _OrdersScreenState extends State<OrdersScreen>
       return;
     }
 
+    String addressId;
+    try {
+      addressId =
+          Provider.of<AddressProvider>(
+            context,
+            listen: false,
+          ).selectedAddress?.id.trim() ??
+          '';
+    } catch (_) {
+      addressId = '';
+    }
+    if (addressId.isEmpty) {
+      _showFloatingToast(
+        'Vui lòng chọn hoặc thêm địa chỉ giao hàng trước khi đặt hàng.',
+      );
+      return;
+    }
+
     if (!_reordering.add(order.deviceId)) return;
     setState(() {});
     try {
@@ -221,9 +241,12 @@ class _OrdersScreenState extends State<OrdersScreen>
       } catch (_) {}
 
       if (provider != null) {
-        await provider.quickReorder(order.deviceId);
+        await provider.quickReorder(order.deviceId, addressId: addressId);
       } else {
-        await OrdersApiService().quickReorder(deviceId: order.deviceId);
+        await OrdersApiService().quickReorder(
+          deviceId: order.deviceId,
+          addressId: addressId,
+        );
         await _loadOrders();
       }
       if (!mounted) return;
@@ -251,8 +274,12 @@ class _OrdersScreenState extends State<OrdersScreen>
       isStoreOwner: isStoreOwner,
       isAdmin: isAdmin,
       onStoreAdvanceStatus: isStoreOwner ? _handleStoreAdvanceStatus : null,
-      onReorder: (!isStoreOwner && !isAdmin) ? () => _handleReorder(order) : null,
-      onCancel: (!isStoreOwner && !isAdmin) ? () => _handleEmergencyCancel(order) : null,
+      onReorder: (!isStoreOwner && !isAdmin)
+          ? () => _handleReorder(order)
+          : null,
+      onCancel: (!isStoreOwner && !isAdmin)
+          ? () => _handleEmergencyCancel(order)
+          : null,
     );
   }
 
@@ -296,8 +323,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                             isAdmin
                                 ? 'Đơn hàng hệ thống'
                                 : isStoreOwner
-                                    ? 'Đơn hàng đại lý'
-                                    : 'Đơn hàng của tôi',
+                                ? 'Đơn hàng đại lý'
+                                : 'Đơn hàng của tôi',
                             style: SampleA.title,
                           ),
                           if (isStoreOwner || isAdmin)
@@ -611,10 +638,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                   onAdvanceStatus: nextAction == null
                       ? null
                       : () => _handleStoreAdvanceStatus(
-                            order,
-                            nextAction.$1,
-                            nextAction.$2,
-                          ),
+                          order,
+                          nextAction.$1,
+                          nextAction.$2,
+                        ),
                   cancelCountdown: _cancelCountdown,
                   onEmergencyCancel: (!isStoreOwner && !isAdmin)
                       ? () => _handleEmergencyCancel(order)
@@ -625,7 +652,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                   onTrack: () => _showOrderDetail(order),
                   onDetailTap: () => _showOrderDetail(order),
                   isReordering: _reordering.contains(order.deviceId),
-                  onReorder: (!isStoreOwner && !isAdmin && order.deviceId.isNotEmpty)
+                  onReorder:
+                      (!isStoreOwner && !isAdmin && order.deviceId.isNotEmpty)
                       ? () => _handleReorder(order)
                       : null,
                 ),

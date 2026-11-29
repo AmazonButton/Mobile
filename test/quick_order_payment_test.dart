@@ -97,6 +97,7 @@ void main() {
     buttonName: 'Nút Candy',
     productName: 'Candy Sweet',
     productPrice: '12.000đ',
+    addressId: '42',
   );
 
   test(
@@ -108,6 +109,13 @@ void main() {
       expect(provider.orders.single.id, '321');
       expect(createdEvents, 1);
       expect(order.isWithinSafetyWindow, true);
+      final reorderRequest = requests.firstWhere(
+        (request) => request.url.path.endsWith('/quick-reorder'),
+      );
+      expect(jsonDecode(reorderRequest.body), {
+        'deviceId': 'real-device',
+        'addressId': '42',
+      });
       final payment = await PaymentsApiService().createPayosPaymentLink(
         orderId: order.id,
       );
