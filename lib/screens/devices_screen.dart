@@ -1,18 +1,14 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 import '../models/device_model.dart';
-import '../providers/address_provider.dart';
 import '../providers/device_provider.dart';
-import '../providers/order_provider.dart';
 import '../providers/user_provider.dart';
-import '../services/api_client.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/devices/device_card.dart';
+import '../widgets/devices/device_order_sheet.dart';
 import '../widgets/devices/smart_button_card.dart';
 import '../widgets/modals/product_selection_sheet.dart';
 import '../widgets/modals/connect_device_sheet.dart';
@@ -30,63 +26,17 @@ class DevicesScreen extends StatefulWidget {
 class _DevicesScreenState extends State<DevicesScreen> {
   bool _connectOpen = false;
   final Map<String, String> _buttonStateMap = {};
-  final Map<String, Timer> _orderResetTimers = {};
-
-  @override
-  void dispose() {
-    for (final t in _orderResetTimers.values) {
-      t.cancel();
-    }
-    _orderResetTimers.clear();
-    super.dispose();
-  }
 
   Future<void> _handleOneTouchOrder(DeviceModel device) async {
     if (_buttonStateMap[device.id] == 'ordering') return;
-    HapticFeedback.lightImpact();
     setState(() => _buttonStateMap[device.id] = 'ordering');
     try {
-      final orderProvider = context.read<OrderProvider>();
-      final userName = context.read<UserProvider?>()?.name ?? 'Khách hàng';
-      final address =
-          context.read<AddressProvider?>()?.currentAddressDisplay ?? '';
-      await orderProvider.createOneTouchOrder(
-        deviceId: device.id,
-        buttonName: device.name,
-        productName: device.product,
-        productPrice: device.price,
-        customerName: userName,
-        apartment: address,
-      );
-      if (!mounted) return;
-      HapticFeedback.mediumImpact();
-      setState(() => _buttonStateMap[device.id] = 'ordered');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF059669),
-          content: Text('⚡ Đã đặt 1 chạm: ${device.product} (${device.name})!'),
-        ),
-      );
-      _orderResetTimers[device.id]?.cancel();
-      _orderResetTimers[device.id] = Timer(const Duration(milliseconds: 2800), () {
-        _orderResetTimers.remove(device.id);
-        if (mounted) setState(() => _buttonStateMap[device.id] = 'idle');
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _buttonStateMap[device.id] = 'idle');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFFDC2626),
-          content: Text(
-            e is ApiException ? e.message : 'Không thể đặt hàng. Vui lòng thử lại.',
-          ),
-        ),
-      );
+      await showDeviceOrderSheet(context, device);
+    } finally {
+      if (mounted) setState(() => _buttonStateMap[device.id] = 'idle');
     }
   }
+
   @override
   void initState() {
     super.initState();
@@ -100,16 +50,26 @@ class _DevicesScreenState extends State<DevicesScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Xóa nút này?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        content: Text('Bạn có chắc chắn muốn xóa "${d.name}" khỏi danh sách thiết bị của mình không?'),
+        title: const Text(
+          'Xóa nút này?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
+        content: Text(
+          'Bạn có chắc chắn muốn xóa "${d.name}" khỏi danh sách thiết bị của mình không?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
+            child: const Text(
+              'Hủy',
+              style: TextStyle(color: Color(0xFF64748B)),
+            ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
             child: const Text('Xóa nút'),
           ),
         ],
@@ -188,8 +148,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   isAdmin
                       ? 'Kho nút bấm hệ thống'
                       : isStoreOwner
-                          ? 'Nút bấm đại lý'
-                          : 'Nút của tôi',
+                      ? 'Nút bấm đại lý'
+                      : 'Nút của tôi',
                   style: SampleA.title,
                 ),
                 const SizedBox(height: 6),
@@ -197,8 +157,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                   isAdmin
                       ? 'Giám sát toàn bộ thiết bị nút bấm IoT trên toàn nền tảng'
                       : isStoreOwner
-                          ? 'Theo dõi nút bấm IoT gắn với sản phẩm tại ${userProv?.storeName?.isNotEmpty == true ? userProv!.storeName! : "cửa hàng"}'
-                          : 'Đặt hàng 1 chạm và quản lý các nút trong nhà',
+                      ? 'Theo dõi nút bấm IoT gắn với sản phẩm tại ${userProv?.storeName?.isNotEmpty == true ? userProv!.storeName! : "cửa hàng"}'
+                      : 'Đặt hàng 1 chạm và quản lý các nút trong nhà',
                   style: SampleA.body,
                 ),
                 if (!isCustomer && devices.isNotEmpty) ...[
@@ -234,9 +194,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
                         label: isAdmin
                             ? 'Quét kiểm tra nút BLE'
                             : isStoreOwner
-                                ? 'Kiểm tra nút BLE'
-                                : 'Kết nối nút',
-                        icon: isCustomer ? LucideIcons.plus : LucideIcons.bluetooth,
+                            ? 'Kiểm tra nút BLE'
+                            : 'Kết nối nút',
+                        icon: isCustomer
+                            ? LucideIcons.plus
+                            : LucideIcons.bluetooth,
                         onPressed: _connect,
                       ),
                     ),
@@ -257,7 +219,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                           onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const CustomerButtonsScreen(initialTab: 0),
+                              builder: (_) =>
+                                  const CustomerButtonsScreen(initialTab: 0),
                             ),
                           ),
                         ),
@@ -325,8 +288,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     isStoreOwner
                         ? 'Chưa có nút bấm IoT nào tại đại lý'
                         : isAdmin
-                            ? 'Kho nút bấm đang trống'
-                            : 'Chào người bạn mới!',
+                        ? 'Kho nút bấm đang trống'
+                        : 'Chào người bạn mới!',
                     style: SampleA.title,
                     textAlign: TextAlign.center,
                   ),
@@ -335,8 +298,8 @@ class _DevicesScreenState extends State<DevicesScreen> {
                     isStoreOwner
                         ? 'Khi nhân viên kỹ thuật cấp phát hoặc khách hàng gán sản phẩm của đại lý vào nút bấm, danh sách sẽ hiển thị tại đây.'
                         : isAdmin
-                            ? 'Chưa có thiết bị nào được đăng ký trên nền tảng.'
-                            : 'Thêm nút bấm đầu tiên.',
+                        ? 'Chưa có thiết bị nào được đăng ký trên nền tảng.'
+                        : 'Thêm nút bấm đầu tiên.',
                     style: SampleA.body,
                     textAlign: TextAlign.center,
                   ),
@@ -422,18 +385,18 @@ class _DevicesScreenState extends State<DevicesScreen> {
                               : null,
                           onSelectProduct: isCustomer
                               ? () => ProductSelectionSheet.show(
-                                    context: context,
-                                    buttonName: devices[idx].name,
-                                    currentProductName: devices[idx].product,
-                                    deviceId: devices[idx].id,
-                                    onSave: (product, quantity) => context
-                                        .read<DeviceProvider>()
-                                        .updateDeviceProduct(
-                                          devices[idx].id,
-                                          product,
-                                          quantity: quantity,
-                                        ),
-                                  )
+                                  context: context,
+                                  buttonName: devices[idx].name,
+                                  currentProductName: devices[idx].product,
+                                  deviceId: devices[idx].id,
+                                  onSave: (product, quantity) => context
+                                      .read<DeviceProvider>()
+                                      .updateDeviceProduct(
+                                        devices[idx].id,
+                                        product,
+                                        quantity: quantity,
+                                      ),
+                                )
                               : null,
                         ),
                       ),

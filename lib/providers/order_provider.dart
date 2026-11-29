@@ -277,8 +277,16 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Đặt lại đơn hàng siêu tốc qua deviceId
-  Future<void> quickReorder(String deviceId) async {
-    await _apiService.quickReorder(deviceId: deviceId);
+  Future<DeliveryQuote> getDeliveryQuote({
+    required String deviceId,
+    required String addressId,
+  }) => _apiService.getDeliveryQuote(deviceId: deviceId, addressId: addressId);
+
+  Future<void> quickReorder(
+    String deviceId, {
+    required String addressId,
+  }) async {
+    await _apiService.quickReorder(deviceId: deviceId, addressId: addressId);
     await loadOrders();
   }
 
@@ -288,10 +296,14 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     required String buttonName,
     required String productName,
     required String productPrice,
+    required String addressId,
     String? customerName,
     String? apartment,
   }) async {
-    final response = await _apiService.quickReorder(deviceId: deviceId);
+    final response = await _apiService.quickReorder(
+      deviceId: deviceId,
+      addressId: addressId,
+    );
     final data = response['data'] ?? response;
     final rawOrder = data is Map ? data['order'] : null;
     if (rawOrder is! Map) {

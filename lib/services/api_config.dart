@@ -96,9 +96,9 @@ class ApiConfig {
 
   // Orders endpoints
   static const String orders = '/orders';
+  static const String ordersDeliveryQuote = '/orders/delivery-quote';
   static const String ordersQuickReorder = '/orders/quick-reorder';
   static const String ordersSimulatePress = '/orders/simulate-button-press';
-  static const String ordersDeliveryQuote = '/orders/delivery-quote';
   static const String ordersDeliveryQueue = '/orders/delivery-queue';
   static String orderDetail(String id) => '/orders/$id';
   static String orderCancel(String id) => '/orders/$id/cancel';

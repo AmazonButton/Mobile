@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../services/services.dart';
 import 'dashboard_screen.dart';
 import 'welcome_screen.dart';
@@ -23,17 +25,43 @@ class _SplashScreenState extends State<SplashScreen>
   bool _isTextShown = false;
   bool _isNavigated = false;
   Timer? _navTimer;
-  late final Future<bool> _authCheckFuture;
+  late final Future<Map<String, dynamic>?> _authCheckFuture;
 
-  Future<bool> _preloadAuth() async {
+  Future<Map<String, dynamic>?> _preloadAuth() async {
+    final apiClient = ApiClient();
+    final authService = AuthApiService();
     try {
-      final apiClient = ApiClient();
       if (!apiClient.isAuthenticated) {
         await apiClient.ensureAuthenticated();
       }
-      return apiClient.isAuthenticated;
+      if (!apiClient.isAuthenticated) return null;
+
+      var refreshAttempted = false;
+      while (true) {
+        try {
+          final user = await authService.getMe();
+          final accountId = (user['id'] ?? user['userId'])?.toString().trim();
+          final role = user['role']?.toString().trim();
+          if (accountId == null ||
+              accountId.isEmpty ||
+              role == null ||
+              role.isEmpty) {
+            return null;
+          }
+          return user;
+        } on ApiException catch (error) {
+          if (error.statusCode == 401 && !refreshAttempted) {
+            refreshAttempted = true;
+            if (await authService.refreshToken()) continue;
+          }
+          if (error.statusCode == 401 || error.statusCode == 403) {
+            await apiClient.clearTokens();
+          }
+          return null;
+        }
+      }
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
@@ -97,10 +125,12 @@ class _SplashScreenState extends State<SplashScreen>
     if (_isNavigated || !mounted) return;
     _isNavigated = true;
 
-    final isAuthenticated = await _authCheckFuture;
+    final authenticatedUser = await _authCheckFuture;
     if (!mounted) return;
+    final isAuthenticated = authenticatedUser != null;
 
     if (isAuthenticated) {
+      context.read<UserProvider>().applyLoginUser(authenticatedUser);
       NotificationService().syncTokenWithBackend();
     }
 
@@ -187,8 +217,9 @@ class _SplashScreenState extends State<SplashScreen>
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: const Color(0xFF0E6BA8)
-                                      .withValues(alpha: pulseOpacity),
+                                  color: const Color(
+                                    0xFF0E6BA8,
+                                  ).withValues(alpha: pulseOpacity),
                                   width: 2.5,
                                 ),
                               ),

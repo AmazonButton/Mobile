@@ -1,12 +1,81 @@
 import 'api_client.dart';
 import 'api_config.dart';
 
+abstract interface class SystemStaffReturnsApi {
+  Future<({List<Map<String, dynamic>> items, Map<String, dynamic> pagination})>
+  listReturnRequests({String status, String? search, int page, int pageSize});
+
+  Future<Map<String, dynamic>> confirmReturnReceipt(
+    String returnId, {
+    String? inspectionNote,
+  });
+}
+
+abstract interface class SystemStaffWarrantyApi {
+  Future<({List<Map<String, dynamic>> items, Map<String, dynamic> pagination})>
+  listWarrantyTickets({
+    String? status,
+    String? faultGroup,
+    String? deviceId,
+    String? storeId,
+    int page,
+    int pageSize,
+  });
+
+  Future<Map<String, dynamic>> getWarrantyTicket(String id);
+
+  Future<Map<String, dynamic>> getWarrantyDevice(String deviceId);
+
+  Future<Map<String, dynamic>> updateWarrantyDeviceBehavior(
+    String deviceId, {
+    required String clickBehavior,
+    required int holdDurationMs,
+  });
+
+  Future<Map<String, dynamic>> extendWarrantyDevice(
+    String deviceId, {
+    required int months,
+  });
+
+  Future<Map<String, dynamic>> createWarrantyTicket({
+    required String deviceId,
+    required String faultGroup,
+    required String faultCode,
+    String? storeId,
+    required int depositAmount,
+    required int deductionPercent,
+    String? inspectionNote,
+  });
+
+  Future<Map<String, dynamic>> approveSwap(
+    String id, {
+    String? replacementDeviceId,
+    String? adminNote,
+  });
+
+  Future<Map<String, dynamic>> lockWarrantyDevice(
+    String id, {
+    String? adminNote,
+  });
+
+  Future<Map<String, dynamic>> resolveWarrantyTicket(
+    String id, {
+    String? adminNote,
+  });
+
+  Future<Map<String, dynamic>> rejectWarrantyTicket(
+    String id, {
+    String? adminNote,
+  });
+}
+
 /// Backend API service dedicated to SYSTEM_STAFF (Nhân viên hệ thống) operations:
 /// - Platform device warehouse, batch generation, bulk import, store allocation & lifecycle ops
 /// - Global & store device templates + bulk deploy (up to 100 buttons)
 /// - Technical warranty ticket inspection, 1-1 swap, lock device, resolve & reject
 /// - Rental return queue inspection & receipt confirmation
-class SystemStaffApiService {
+class SystemStaffApiService
+    implements SystemStaffWarrantyApi, SystemStaffReturnsApi {
   static final SystemStaffApiService _instance =
       SystemStaffApiService._internal();
   factory SystemStaffApiService() => _instance;
@@ -29,6 +98,23 @@ class SystemStaffApiService {
           .toList();
     }
     return const [];
+  }
+
+  Map<String, dynamic> _requireSuccessfulAction(
+    dynamic raw,
+    String fallbackMessage,
+  ) {
+    final response = _asMap(raw);
+    if (response['success'] == false) {
+      throw ApiException(
+        message: response['message']?.toString() ?? fallbackMessage,
+        statusCode: 200,
+        errorCode: response['errorCode']?.toString(),
+        details: response['data'] ?? response['details'],
+      );
+    }
+    final data = response['data'];
+    return data is Map ? Map<String, dynamic>.from(data) : response;
   }
 
   Map<String, dynamic> _extractPagination(dynamic raw, int count) {
@@ -92,7 +178,11 @@ class SystemStaffApiService {
   }
 
   Future<({List<Map<String, dynamic>> items, Map<String, dynamic> pagination})>
-  listUnassignedDevices({int page = 1, int pageSize = 25, String? search}) async {
+  listUnassignedDevices({
+    int page = 1,
+    int pageSize = 25,
+    String? search,
+  }) async {
     final query = <String, dynamic>{'page': page, 'pageSize': pageSize};
     if (search != null && search.trim().isNotEmpty) {
       query['search'] = search.trim();
@@ -102,7 +192,13 @@ class SystemStaffApiService {
       queryParams: query,
     );
     final items = _extractList(res);
-    return (items: items, pagination: _extractPagination(res, items.length));
+    final pagination = _extractPagination(res, items.length);
+    final total = pagination['total'] ?? pagination['totalItems'];
+    if (total != null) {
+      pagination['total'] = total;
+      pagination['totalItems'] = total;
+    }
+    return (items: items, pagination: pagination);
   }
 
   Future<Map<String, dynamic>> registerDevice(Map<String, dynamic> body) async {
@@ -113,7 +209,7 @@ class SystemStaffApiService {
     required List<Map<String, dynamic>> rows,
     String? storeId,
   }) async {
-    return _asMap(
+    return _requireSuccessfulAction(
       await _client.post(
         ApiConfig.devicesBulkImport,
         body: {
@@ -121,6 +217,7 @@ class SystemStaffApiService {
           if (storeId != null && storeId.isNotEmpty) 'storeId': storeId,
         },
       ),
+      'Không thể nhập hàng loạt nút.',
     );
   }
 
@@ -156,11 +253,12 @@ class SystemStaffApiService {
     required String storeId,
     required List<String> deviceIds,
   }) async {
-    return _asMap(
+    return _requireSuccessfulAction(
       await _client.post(
         ApiConfig.devicesAllocateStore,
         body: {'storeId': storeId, 'deviceIds': deviceIds},
       ),
+      'Không thể cấp phát nút.',
     );
   }
 
@@ -174,11 +272,13 @@ class SystemStaffApiService {
     return data is Map ? Map<String, dynamic>.from(data) : {};
   }
 
-  Future<Map<String, dynamic>> enableDevice(String id) async =>
-      _asMap(await _client.post(ApiConfig.deviceEnable(Uri.encodeComponent(id))));
+  Future<Map<String, dynamic>> enableDevice(String id) async => _asMap(
+    await _client.post(ApiConfig.deviceEnable(Uri.encodeComponent(id))),
+  );
 
-  Future<Map<String, dynamic>> disableDevice(String id) async =>
-      _asMap(await _client.post(ApiConfig.deviceDisable(Uri.encodeComponent(id))));
+  Future<Map<String, dynamic>> disableDevice(String id) async => _asMap(
+    await _client.post(ApiConfig.deviceDisable(Uri.encodeComponent(id))),
+  );
 
   Future<Map<String, dynamic>> updateDeviceStatus(
     String id,
@@ -206,8 +306,9 @@ class SystemStaffApiService {
         ),
       );
 
-  Future<Map<String, dynamic>> repairDevice(String id) async =>
-      _asMap(await _client.post(ApiConfig.deviceRepair(Uri.encodeComponent(id))));
+  Future<Map<String, dynamic>> repairDevice(String id) async => _asMap(
+    await _client.post(ApiConfig.deviceRepair(Uri.encodeComponent(id))),
+  );
 
   Future<Map<String, dynamic>> claimDevice(
     String deviceId,
@@ -252,7 +353,9 @@ class SystemStaffApiService {
   );
 
   Future<Map<String, dynamic>> removeProduct(String id) async => _asMap(
-    await _client.delete(ApiConfig.deviceRemoveProduct(Uri.encodeComponent(id))),
+    await _client.delete(
+      ApiConfig.deviceRemoveProduct(Uri.encodeComponent(id)),
+    ),
   );
 
   Future<Map<String, dynamic>> updateBehavior(
@@ -265,9 +368,8 @@ class SystemStaffApiService {
       ApiConfig.deviceBehavior(Uri.encodeComponent(id)),
       body: {
         'clickBehavior': clickBehavior,
-        if (doubleClickWindowMs != null)
-          'doubleClickWindowMs': doubleClickWindowMs,
-        if (holdDurationMs != null) 'holdDurationMs': holdDurationMs,
+        'doubleClickWindowMs': ?doubleClickWindowMs,
+        'holdDurationMs': ?holdDurationMs,
       },
     ),
   );
@@ -353,60 +455,153 @@ class SystemStaffApiService {
   );
 
   Future<Map<String, dynamic>> deleteTemplate(String id) async => _asMap(
-    await _client.delete(ApiConfig.deviceTemplateDetail(Uri.encodeComponent(id))),
+    await _client.delete(
+      ApiConfig.deviceTemplateDetail(Uri.encodeComponent(id)),
+    ),
   );
 
   Future<Map<String, dynamic>> deployTemplate(
     String id,
     Map<String, dynamic> body,
-  ) async => _asMap(
-    await _client.post(
-      ApiConfig.deviceTemplateDeploy(Uri.encodeComponent(id)),
-      body: body,
-    ),
-  );
+  ) async {
+    final response = _asMap(
+      await _client.post(
+        ApiConfig.deviceTemplateDeploy(Uri.encodeComponent(id)),
+        body: body,
+      ),
+    );
+    if (response['success'] == false && response['results'] == null) {
+      throw ApiException(
+        message:
+            response['message']?.toString() ??
+            'Không thể triển khai mẫu cấu hình.',
+        statusCode: 200,
+        errorCode: response['errorCode']?.toString(),
+        details: response['data'] ?? response['details'],
+      );
+    }
+    final data = response['data'];
+    return data is Map ? Map<String, dynamic>.from(data) : response;
+  }
 
   // ==================== TECHNICAL WARRANTY ====================
 
+  @override
   Future<({List<Map<String, dynamic>> items, Map<String, dynamic> pagination})>
   listWarrantyTickets({
     String? status,
     String? faultGroup,
+    String? deviceId,
+    String? storeId,
     int page = 1,
     int pageSize = 20,
   }) async {
     final query = <String, dynamic>{'page': page, 'pageSize': pageSize};
-    if (status != null && status.isNotEmpty) query['status'] = status;
-    if (faultGroup != null && faultGroup.isNotEmpty) {
-      query['faultGroup'] = faultGroup;
+    if (status != null && status.trim().isNotEmpty) {
+      query['status'] = status.trim();
+    }
+    if (faultGroup != null && faultGroup.trim().isNotEmpty) {
+      query['faultGroup'] = faultGroup.trim();
+    }
+    if (deviceId != null && deviceId.trim().isNotEmpty) {
+      query['deviceId'] = deviceId.trim();
+    }
+    if (storeId != null && storeId.trim().isNotEmpty) {
+      query['storeId'] = storeId.trim();
     }
     final res = await _client.get(
       ApiConfig.warrantyTickets,
       queryParams: query,
     );
     final items = _extractList(res);
-    return (items: items, pagination: _extractPagination(res, items.length));
+    final pagination = _extractPagination(res, items.length);
+    final total = pagination['total'] ?? pagination['totalItems'];
+    if (total != null) {
+      pagination['total'] = total;
+      pagination['totalItems'] = total;
+    }
+    return (items: items, pagination: pagination);
   }
 
+  @override
   Future<Map<String, dynamic>> getWarrantyTicket(String id) async {
-    final res = _asMap(
+    return _requireSuccessfulAction(
       await _client.get(
         ApiConfig.warrantyTicketDetail(Uri.encodeComponent(id)),
       ),
+      'Không thể tải phiếu bảo hành.',
     );
-    final data = res['data'];
-    return data is Map ? Map<String, dynamic>.from(data) : res;
   }
 
-  Future<Map<String, dynamic>> createWarrantyTicket(
-    Map<String, dynamic> body,
-  ) async => _asMap(await _client.post(ApiConfig.warrantyTickets, body: body));
+  @override
+  Future<Map<String, dynamic>> getWarrantyDevice(String deviceId) async =>
+      _requireSuccessfulAction(
+        await _client.get(
+          ApiConfig.deviceDetail(Uri.encodeComponent(deviceId)),
+        ),
+        'Không thể tải thiết bị bảo hành.',
+      );
 
+  @override
+  Future<Map<String, dynamic>> updateWarrantyDeviceBehavior(
+    String deviceId, {
+    required String clickBehavior,
+    required int holdDurationMs,
+  }) async => _requireSuccessfulAction(
+    await _client.put(
+      ApiConfig.deviceBehavior(Uri.encodeComponent(deviceId)),
+      body: {'clickBehavior': clickBehavior, 'holdDurationMs': holdDurationMs},
+    ),
+    'Không thể cập nhật hành vi thiết bị.',
+  );
+
+  @override
+  Future<Map<String, dynamic>> extendWarrantyDevice(
+    String deviceId, {
+    required int months,
+  }) async => _requireSuccessfulAction(
+    await _client.patch(
+      ApiConfig.deviceExtendWarranty(Uri.encodeComponent(deviceId)),
+      body: {'months': months},
+    ),
+    'Không thể gia hạn bảo hành.',
+  );
+
+  @override
+  Future<Map<String, dynamic>> createWarrantyTicket({
+    required String deviceId,
+    required String faultGroup,
+    required String faultCode,
+    String? storeId,
+    required int depositAmount,
+    required int deductionPercent,
+    String? inspectionNote,
+  }) async {
+    return _requireSuccessfulAction(
+      await _client.post(
+        ApiConfig.warrantyTickets,
+        body: {
+          'deviceId': deviceId.trim().toUpperCase(),
+          'faultGroup': faultGroup.trim(),
+          'faultCode': faultCode.trim(),
+          if (storeId != null && storeId.trim().isNotEmpty)
+            'storeId': storeId.trim(),
+          'depositAmount': depositAmount,
+          'deductionPercent': deductionPercent,
+          if (inspectionNote != null && inspectionNote.trim().isNotEmpty)
+            'inspectionNote': inspectionNote.trim(),
+        },
+      ),
+      'Không thể tạo phiếu bảo hành.',
+    );
+  }
+
+  @override
   Future<Map<String, dynamic>> approveSwap(
     String id, {
     String? replacementDeviceId,
     String? adminNote,
-  }) async => _asMap(
+  }) async => _requireSuccessfulAction(
     await _client.patch(
       ApiConfig.warrantyApproveSwap(Uri.encodeComponent(id)),
       body: {
@@ -417,12 +612,14 @@ class SystemStaffApiService {
           'adminNote': adminNote.trim(),
       },
     ),
+    'Không thể duyệt đổi thiết bị.',
   );
 
+  @override
   Future<Map<String, dynamic>> lockWarrantyDevice(
     String id, {
     String? adminNote,
-  }) async => _asMap(
+  }) async => _requireSuccessfulAction(
     await _client.patch(
       ApiConfig.warrantyLockDevice(Uri.encodeComponent(id)),
       body: {
@@ -430,12 +627,14 @@ class SystemStaffApiService {
           'adminNote': adminNote.trim(),
       },
     ),
+    'Không thể khóa thiết bị.',
   );
 
+  @override
   Future<Map<String, dynamic>> resolveWarrantyTicket(
     String id, {
     String? adminNote,
-  }) async => _asMap(
+  }) async => _requireSuccessfulAction(
     await _client.patch(
       ApiConfig.warrantyResolve(Uri.encodeComponent(id)),
       body: {
@@ -443,12 +642,14 @@ class SystemStaffApiService {
           'adminNote': adminNote.trim(),
       },
     ),
+    'Không thể hoàn tất phiếu bảo hành.',
   );
 
+  @override
   Future<Map<String, dynamic>> rejectWarrantyTicket(
     String id, {
     String? adminNote,
-  }) async => _asMap(
+  }) async => _requireSuccessfulAction(
     await _client.patch(
       ApiConfig.warrantyReject(Uri.encodeComponent(id)),
       body: {
@@ -456,10 +657,12 @@ class SystemStaffApiService {
           'adminNote': adminNote.trim(),
       },
     ),
+    'Không thể từ chối phiếu bảo hành.',
   );
 
   // ==================== RENTAL RETURNS ====================
 
+  @override
   Future<({List<Map<String, dynamic>> items, Map<String, dynamic> pagination})>
   listReturnRequests({
     String status = 'PENDING_RECEIPT',
@@ -477,19 +680,32 @@ class SystemStaffApiService {
     }
     final res = await _client.get(ApiConfig.rentalReturns, queryParams: query);
     final items = _extractList(res);
-    return (items: items, pagination: _extractPagination(res, items.length));
+    final pagination = _extractPagination(res, items.length);
+    final total = pagination['total'] ?? pagination['totalItems'];
+    if (total != null) {
+      pagination['total'] = total;
+      pagination['totalItems'] = total;
+    }
+    return (items: items, pagination: pagination);
   }
 
+  @override
   Future<Map<String, dynamic>> confirmReturnReceipt(
     String returnId, {
     String? inspectionNote,
-  }) async => _asMap(
-    await _client.post(
-      ApiConfig.rentalReturnConfirmReceipt(Uri.encodeComponent(returnId)),
-      body: {
-        if (inspectionNote != null && inspectionNote.trim().isNotEmpty)
-          'inspectionNote': inspectionNote.trim(),
-      },
-    ),
-  );
+  }) async {
+    final trimmedNote = inspectionNote?.trim();
+    return _requireSuccessfulAction(
+      await _client.post(
+        ApiConfig.rentalReturnConfirmReceipt(Uri.encodeComponent(returnId)),
+        body: {
+          if (trimmedNote != null && trimmedNote.isNotEmpty)
+            'inspectionNote': trimmedNote.length > 500
+                ? trimmedNote.substring(0, 500)
+                : trimmedNote,
+        },
+      ),
+      'Không thể xác nhận tiếp nhận nút trả kho.',
+    );
+  }
 }

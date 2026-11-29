@@ -12,13 +12,17 @@ import 'package:smart_order_button/providers/order_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  var testDeviceSequence = 0;
+  late String deviceId;
   dynamic inventory;
   late int quantity;
   late int posts;
   late bool networkFails;
   late bool rejects;
+  Map<String, dynamic>? lastPostBody;
   Completer<http.Response>? pending;
   setUp(() async {
+    deviceId = 'd-${++testDeviceSequence}';
     SharedPreferences.setMockInitialValues({});
     await ApiClient().setTokens(accessToken: 'test');
     StockService.instance.stocks.clear();
@@ -32,10 +36,12 @@ void main() {
     posts = 0;
     networkFails = false;
     rejects = false;
+    lastPostBody = null;
     pending = null;
     ApiClient().testClient = MockClient((request) async {
       if (request.method == 'POST') {
         posts++;
+        lastPostBody = Map<String, dynamic>.from(jsonDecode(request.body));
         if (pending != null) return pending!.future;
         return http.Response(
           jsonEncode(
@@ -56,7 +62,7 @@ void main() {
       final data = request.url.path.contains('/products/')
           ? {'productId': '7', 'status': 'ACTIVE', 'inventory': inventory}
           : {
-              'deviceId': 'd',
+              'deviceId': deviceId,
               'products': [
                 {'productId': '7', 'quantity': quantity, 'productName': 'Gạo'},
               ],
@@ -93,8 +99,23 @@ void main() {
     expect(ProductStock.fromJson({'quantityOnHand': 1}), isNull);
   });
   test('Exact available quantity submits once', () async {
-    await OrdersApiService().quickReorder(deviceId: 'd');
+    await OrdersApiService().quickReorder(deviceId: deviceId, addressId: '42');
     expect(posts, 1);
+    expect(lastPostBody, {'deviceId': deviceId, 'addressId': '42'});
+  });
+
+  test('Missing address fails before stock or order requests', () async {
+    await expectLater(
+      OrdersApiService().quickReorder(deviceId: deviceId, addressId: '  '),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.errorCode,
+          'errorCode',
+          'DELIVERY_ADDRESS_REQUIRED',
+        ),
+      ),
+    );
+    expect(posts, 0);
   });
   for (final scenario in [
     'empty',
@@ -113,15 +134,16 @@ void main() {
       if (scenario == 'negative') quantity = -1;
       final provider = OrderProvider();
       await expectLater(
-        provider.quickReorder('d'),
+        provider.quickReorder(deviceId, addressId: '42'),
         throwsA(isA<ApiException>()),
       );
       await expectLater(
         provider.createOneTouchOrder(
-          deviceId: 'd',
+          deviceId: deviceId,
           buttonName: 'Nút',
           productName: 'Gạo',
           productPrice: '10000',
+          addressId: '42',
         ),
         throwsA(isA<ApiException>()),
       );
@@ -138,10 +160,11 @@ void main() {
       OrderProvider.onOrderCreated = (_) => created = true;
       await expectLater(
         provider.createOneTouchOrder(
-          deviceId: 'd',
+          deviceId: deviceId,
           buttonName: 'Nút',
           productName: 'Gạo',
           productPrice: '10000',
+          addressId: '42',
         ),
         throwsA(isA<ApiException>()),
       );
@@ -152,10 +175,13 @@ void main() {
   );
   test('Concurrent taps submit only one request', () async {
     pending = Completer<http.Response>();
-    final first = OrdersApiService().quickReorder(deviceId: 'd');
+    final first = OrdersApiService().quickReorder(
+      deviceId: deviceId,
+      addressId: '42',
+    );
     await Future<void>.delayed(Duration.zero);
     await expectLater(
-      OrdersApiService().quickReorder(deviceId: 'd'),
+      OrdersApiService().quickReorder(deviceId: deviceId, addressId: '42'),
       throwsA(isA<ApiException>()),
     );
     pending!.complete(

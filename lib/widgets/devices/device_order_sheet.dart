@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/device_model.dart';
 import '../../models/order_model.dart';
+import '../../providers/address_provider.dart';
 import '../../providers/order_provider.dart';
-import '../../providers/user_provider.dart';
 import '../../services/api_client.dart';
+import '../../services/orders_api_service.dart';
 import '../../screens/orders/widgets/order_detail_bottom_sheet.dart';
 import '../../screens/orders/widgets/order_status_views.dart';
 import '../sample_a.dart';
@@ -13,8 +14,10 @@ Future<void> showDeviceOrderSheet(
   BuildContext context,
   DeviceModel device,
 ) async {
-  final provider = context.read<OrderProvider?>();
-  final address = context.read<UserProvider?>()?.address;
+  OrderProvider? provider;
+  try {
+    provider = Provider.of<OrderProvider>(context, listen: false);
+  } catch (_) {}
   final order = await showModalBottomSheet<OrderModel>(
     context: context,
     isScrollControlled: true,
@@ -22,11 +25,8 @@ Future<void> showDeviceOrderSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => _DeviceOrderConfirmation(
-      device: device,
-      provider: provider,
-      address: address,
-    ),
+    builder: (_) =>
+        _DeviceOrderConfirmation(device: device, provider: provider),
   );
   if (!context.mounted || order == null) return;
   OrderDetailBottomSheet.show(
@@ -52,12 +52,7 @@ Future<void> showDeviceOrderSheet(
 class _DeviceOrderConfirmation extends StatefulWidget {
   final DeviceModel device;
   final OrderProvider? provider;
-  final String? address;
-  const _DeviceOrderConfirmation({
-    required this.device,
-    this.provider,
-    this.address,
-  });
+  const _DeviceOrderConfirmation({required this.device, this.provider});
   @override
   State<_DeviceOrderConfirmation> createState() =>
       _DeviceOrderConfirmationState();
@@ -65,9 +60,83 @@ class _DeviceOrderConfirmation extends StatefulWidget {
 
 class _DeviceOrderConfirmationState extends State<_DeviceOrderConfirmation> {
   bool _busy = false;
+  bool _quoteLoading = false;
   String? _error;
+  String? _quotedAddressId;
+  DeliveryQuote? _quote;
+  int _quoteGeneration = 0;
+
+  AddressProvider? _addressProvider;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    AddressProvider? provider;
+    try {
+      provider = Provider.of<AddressProvider>(context);
+    } catch (_) {}
+    _addressProvider = provider;
+    final addressId = provider?.selectedAddress?.id.trim() ?? '';
+    if (addressId != _quotedAddressId) {
+      _loadQuote(addressId);
+    }
+  }
+
+  Future<void> _loadQuote(String addressId) async {
+    final generation = ++_quoteGeneration;
+    _quotedAddressId = addressId;
+    if (addressId.isEmpty) {
+      setState(() {
+        _quoteLoading = false;
+        _quote = null;
+        _error =
+            'Vui lòng chọn hoặc thêm địa chỉ giao hàng trước khi đặt hàng.';
+      });
+      return;
+    }
+    setState(() {
+      _quoteLoading = true;
+      _quote = null;
+      _error = null;
+    });
+    try {
+      final provider = widget.provider;
+      if (provider == null) {
+        throw StateError('Không thể tải thông tin đơn hàng.');
+      }
+      final quote = await provider.getDeliveryQuote(
+        deviceId: widget.device.id,
+        addressId: addressId,
+      );
+      if (!mounted || generation != _quoteGeneration) return;
+      setState(() {
+        _quoteLoading = false;
+        _quote = quote;
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted || generation != _quoteGeneration) return;
+      setState(() {
+        _quoteLoading = false;
+        _quote = null;
+        _error = error is ApiException
+            ? error.message
+            : 'Không thể kiểm tra phạm vi giao hàng. Vui lòng thử lại.';
+      });
+    }
+  }
+
+  String _distanceLabel(int meters) =>
+      '${(meters / 1000).toStringAsFixed(2).replaceAll('.', ',')} km';
+
   Future<void> _confirm() async {
-    if (_busy) return;
+    final addressId = _addressProvider?.selectedAddress?.id.trim() ?? '';
+    if (_busy ||
+        _quote?.eligible != true ||
+        addressId.isEmpty ||
+        addressId != _quotedAddressId) {
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -82,6 +151,7 @@ class _DeviceOrderConfirmationState extends State<_DeviceOrderConfirmation> {
         buttonName: widget.device.name,
         productName: widget.device.product,
         productPrice: widget.device.price,
+        addressId: addressId,
       );
       if (order == null) throw StateError('Chưa nhận được xác nhận đơn hàng.');
       if (mounted) Navigator.pop(context, order);
@@ -152,14 +222,50 @@ class _DeviceOrderConfirmationState extends State<_DeviceOrderConfirmation> {
                   const Text('Giao đến', style: SampleA.body),
                   const SizedBox(height: 6),
                   Text(
-                    widget.address?.trim().isNotEmpty == true
-                        ? widget.address!
+                    _addressProvider?.selectedAddress?.fullAddress
+                                .trim()
+                                .isNotEmpty ==
+                            true
+                        ? _addressProvider!.selectedAddress!.fullAddress
                         : 'Địa chỉ đã lưu trong tài khoản',
                     style: SampleA.caption,
                   ),
                 ],
               ),
             ),
+            if (_quoteLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            if (_quote case final quote?)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: ACard(
+                  color: quote.eligible
+                      ? const Color(0xFFECFDF5)
+                      : SampleA.dangerLight,
+                  border: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _distanceLabel(quote.distanceMeters),
+                        style: SampleA.section,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        quote.eligible ? 'Miễn phí giao hàng' : quote.message,
+                        style: SampleA.body.copyWith(
+                          color: quote.eligible
+                              ? const Color(0xFF047857)
+                              : SampleA.danger,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -171,7 +277,13 @@ class _DeviceOrderConfirmationState extends State<_DeviceOrderConfirmation> {
             const SizedBox(height: 24),
             AButton(
               label: 'Xác nhận đặt hàng',
-              onPressed: _confirm,
+              onPressed:
+                  _quote?.eligible == true &&
+                      !_quoteLoading &&
+                      _quotedAddressId ==
+                          _addressProvider?.selectedAddress?.id.trim()
+                  ? _confirm
+                  : null,
               busy: _busy,
             ),
             const SizedBox(height: 12),
