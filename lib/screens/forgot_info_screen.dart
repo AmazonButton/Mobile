@@ -97,6 +97,10 @@ class _ForgotInfoScreenState extends State<ForgotInfoScreen> {
       _error = null;
     });
     try {
+      await _auth.verifyResetOtp(
+        email: _email.text,
+        token: _otp.text,
+      );
       await _auth.resetPassword(
         email: _email.text,
         token: _otp.text,

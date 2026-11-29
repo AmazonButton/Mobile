@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../../services/api_client.dart';
+import '../../../services/ble_gatt_wifi_helper.dart';
 import '../../../services/ble_pairing_bridge.dart';
 import '../../../services/devices_api_service.dart';
 import '../../../services/provisioning_api_service.dart';
@@ -204,25 +204,11 @@ class StepWifiSetupViewState extends State<StepWifiSetupView> {
       if (kIsWeb) {
         await sendWebBleWifi(widget.deviceId, ssid, password);
       } else if (widget.bleDevice != null) {
-        final dev = widget.bleDevice!;
-        try {
-          await dev.connect(timeout: const Duration(seconds: 5));
-        } catch (_) {}
-        final services = await dev.discoverServices();
-        var wrote = false;
-        for (final s in services) {
-          if (s.uuid.toString().toLowerCase().contains('fff0')) {
-            for (final c in s.characteristics) {
-              if (c.uuid.toString().toLowerCase().contains('fff2')) {
-                await c.write(
-                  utf8.encode('$ssid:$password'),
-                  withoutResponse: false,
-                );
-                wrote = true;
-              }
-            }
-          }
-        }
+        final wrote = await BleGattWifiHelper.writeWifiAndAwaitAck(
+          widget.bleDevice!,
+          ssid,
+          password,
+        );
         if (!wrote && widget.deviceId.trim().isNotEmpty) {
           await ProvisioningApiService().changeWifi(
             deviceId: widget.deviceId.trim(),

@@ -1,7 +1,7 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../../services/api_client.dart';
+import '../../services/ble_gatt_wifi_helper.dart';
 import '../../services/ble_pairing_bridge.dart';
 import '../../services/provisioning_api_service.dart';
 import '../sample_a.dart';
@@ -170,20 +170,13 @@ class _WifiProvisioningSheetState extends State<WifiProvisioningSheet> {
         // Ghi thật Wi-Fi SSID:password qua Web Bluetooth GATT FFF2 nếu có phiên BLE đang mở
         await sendWebBleWifi(widget.deviceId ?? '', cleanSsid, password);
       } else if (widget.bleDevice != null) {
-        final dev = widget.bleDevice!;
-        try {
-          await dev.connect(timeout: const Duration(seconds: 5));
-        } catch (_) {}
-        final services = await dev.discoverServices();
-        for (final s in services) {
-          if (s.uuid.toString().toLowerCase().contains('fff0')) {
-            for (final c in s.characteristics) {
-              if (c.uuid.toString().toLowerCase().contains('fff2')) {
-                final payload = utf8.encode('$cleanSsid:$password');
-                await c.write(payload, withoutResponse: false);
-              }
-            }
-          }
+        final ok = await BleGattWifiHelper.writeWifiAndAwaitAck(
+          widget.bleDevice!,
+          cleanSsid,
+          password,
+        );
+        if (!ok) {
+          throw StateError('Không tìm thấy kênh cấu hình Wi-Fi (FFF2) trên nút Bluetooth.');
         }
       } else if (widget.deviceId != null && widget.deviceId!.trim().isNotEmpty) {
         // Không có phiên BLE trực tiếp: gửi lệnh đổi Wi-Fi thật lên Backend MQTT/Provisioning API

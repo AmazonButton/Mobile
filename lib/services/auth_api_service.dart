@@ -307,6 +307,20 @@ class AuthApiService {
     );
   }
 
+  /// Kiểm tra mã OTP đặt lại mật khẩu trước khi nhập mật khẩu mới
+  Future<void> verifyResetOtp({
+    required String email,
+    required String token,
+  }) async {
+    await _client.post(
+      ApiConfig.authVerifyResetOtp,
+      body: {
+        'email': email.trim().toLowerCase(),
+        'token': token.trim(),
+      },
+    );
+  }
+
   /// Đặt lại mật khẩu mới
   Future<void> resetPassword({
     required String email,

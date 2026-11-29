@@ -283,6 +283,18 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
                   final decoded = json.decode(text);
                   if (decoded is Map && decoded['deviceId'] != null) {
                     realCode = decoded['deviceId'].toString().trim();
+                    final bat = decoded['battery'];
+                    final volt = decoded['voltage'];
+                    if (bat != null || volt != null) {
+                      final batText = bat != null ? '$bat%' : '';
+                      final voltText = volt != null ? '${volt}V' : '';
+                      final combined = [batText, voltText].where((s) => s.isNotEmpty).join(' · ');
+                      if (combined.isNotEmpty && mounted) {
+                        setState(() {
+                          _notice = 'Đã đọc nút $realCode (Pin $combined) qua Bluetooth.';
+                        });
+                      }
+                    }
                   } else {
                     realCode = text;
                   }
@@ -414,16 +426,33 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
 
     try {
       if (!_isClaimed) {
-        final payload = <String, dynamic>{'code': id};
-        if (_pairToken.text.trim().isNotEmpty) {
-          payload['pairingCode'] = _pairToken.text.trim();
-        }
-        try {
-          await DevicesApiService().configureByCode(payload);
-        } catch (e) {
-          // Nếu nút đã gán sẵn hoặc chỉ cấu hình Wi-Fi qua BLE, tiếp tục đồng bộ
-          debugPrint('[ConnectDeviceSheet] configureByCode note: $e');
-          if (!_viaBle && !_wifiConfigured) rethrow;
+        if (_viaBle) {
+          try {
+            await DevicesApiService().bleClaim(id, bleConnected: true);
+          } catch (e) {
+            debugPrint('[ConnectDeviceSheet] bleClaim note: $e');
+            final payload = <String, dynamic>{'code': id};
+            if (_pairToken.text.trim().isNotEmpty) {
+              payload['pairingCode'] = _pairToken.text.trim();
+            }
+            try {
+              await DevicesApiService().configureByCode(payload);
+            } catch (err2) {
+              debugPrint('[ConnectDeviceSheet] configureByCode fallback note: $err2');
+              if (!_wifiConfigured) rethrow;
+            }
+          }
+        } else {
+          final payload = <String, dynamic>{'code': id};
+          if (_pairToken.text.trim().isNotEmpty) {
+            payload['pairingCode'] = _pairToken.text.trim();
+          }
+          try {
+            await DevicesApiService().configureByCode(payload);
+          } catch (e) {
+            debugPrint('[ConnectDeviceSheet] configureByCode note: $e');
+            if (!_wifiConfigured) rethrow;
+          }
         }
       }
 

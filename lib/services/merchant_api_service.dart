@@ -143,7 +143,7 @@ class MerchantApiService {
   Future<Map<String, dynamic>> createSubscriptionRenewCharge(String planId) async {
     final res = await _client.post(
       ApiConfig.storeSubscriptionRenewCharge,
-      body: {'planId': planId},
+      body: {'planId': int.tryParse(planId) ?? planId},
     );
     return _extractMap(res);
   }

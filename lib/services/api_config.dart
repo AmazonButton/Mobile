@@ -29,7 +29,9 @@ class ApiConfig {
   static const String authCheckEmail = '/auth/check-email';
   static const String authCheckUsername = '/auth/check-username';
   static const String authForgotPassword = '/auth/forgot-password';
+  static const String authVerifyResetOtp = '/auth/verify-reset-otp';
   static const String authResetPassword = '/auth/reset-password';
+  static const String authVerifyPhone = '/auth/phone/verify';
   static const String authVerifyEmail = '/auth/verify-email';
   static const String authResendVerification = '/auth/resend-verification';
   static const String authRegisterByPhone = '/auth/register-by-phone';
@@ -45,6 +47,8 @@ class ApiConfig {
   static const String devicesLookupCode = '/devices/lookup-code';
   static const String devicesConfigureByCode = '/devices/configure-by-code';
   static const String devicesFleetStats = '/devices/fleet/stats';
+  static const String devicesOtaReleases = '/devices/ota/releases';
+  static String deviceOtaReleaseRevoke(String id) => '/devices/ota/releases/$id';
   static String deviceDetail(String id) => '/devices/$id';
   static String deviceStoreInventory(String storeId) =>
       '/devices/stores/$storeId/inventory';
@@ -58,6 +62,7 @@ class ApiConfig {
   static String deviceTelemetry(String id) => '/devices/$id/telemetry';
   static String deviceAuditLogs(String id) => '/devices/$id/audit-logs';
   static String devicePair(String id) => '/devices/$id/pair';
+  static String deviceBleClaim(String id) => '/devices/$id/ble-claim';
   static String deviceRepair(String id) => '/devices/$id/re-pair';
   static String deviceAssign(String id) => '/devices/$id/assign';
   static String deviceAssignProduct(String id) => '/devices/$id/assign-product';
