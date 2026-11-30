@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/notification_item.dart';
@@ -5,6 +6,8 @@ import '../models/order_model.dart';
 import '../services/api_client.dart';
 import '../services/notification_service.dart';
 import '../services/notifications_api_service.dart';
+import '../services/order_updates.dart';
+import '../services/socket_service.dart';
 import 'order_provider.dart';
 
 /// Provider for managing in-app notifications, badge count, and persistence.
@@ -16,6 +19,10 @@ class NotificationProvider extends ChangeNotifier {
   List<NotificationItem> _notifications = [];
   bool _isLoading = false;
   Future<void>? _inFlightRefresh;
+  StreamSubscription<SocketEvent>? _socketSub;
+  StreamSubscription<void>? _sessionEndSub;
+  Timer? _socketDebounce;
+  bool _disposed = false;
 
   NotificationProvider({NotificationsApiService? apiService})
       : _apiService = apiService ?? NotificationsApiService() {
@@ -67,6 +74,28 @@ class NotificationProvider extends ChangeNotifier {
     OrderProvider.onOrdersLoaded = (orders) {
       syncOrders(orders);
     };
+
+    _socketSub = SocketService.instance.notificationTriggerEvents.listen((_) {
+      _socketDebounce?.cancel();
+      _socketDebounce = Timer(const Duration(milliseconds: 500), () {
+        if (!_disposed && ApiClient().isAuthenticated) {
+          refreshFromServer();
+        }
+      });
+    });
+
+    _sessionEndSub = OrderUpdates.sessionEnds.listen((_) {
+      _socketDebounce?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _socketDebounce?.cancel();
+    _socketSub?.cancel();
+    _sessionEndSub?.cancel();
+    super.dispose();
   }
 
   List<NotificationItem> get notifications => List.unmodifiable(_notifications);

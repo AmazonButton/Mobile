@@ -41,6 +41,7 @@ class OrderModel {
   final IconData icon;
   final Map<String, dynamic>? rawJson;
   final List<OrderItemInfo> items;
+  final String? failureNote;
 
   const OrderModel({
     required this.id,
@@ -64,6 +65,7 @@ class OrderModel {
     this.icon = LucideIcons.package,
     this.rawJson,
     this.items = const [],
+    this.failureNote,
   });
 
   String get displayTitle => title.isNotEmpty ? title : product;
@@ -444,6 +446,15 @@ class OrderModel {
       icon: icon,
       rawJson: json,
       items: parsedItems,
+      failureNote: () {
+        final raw = (json['failureNote'] ??
+                json['rejectionReason'] ??
+                json['reason'] ??
+                json['cancelReason'])
+            ?.toString()
+            .trim();
+        return (raw != null && raw.isNotEmpty) ? raw : null;
+      }(),
     );
   }
 
@@ -469,6 +480,7 @@ class OrderModel {
     IconData? icon,
     Map<String, dynamic>? rawJson,
     List<OrderItemInfo>? items,
+    String? failureNote,
   }) {
     return OrderModel(
       id: id ?? this.id,
@@ -492,6 +504,7 @@ class OrderModel {
       icon: icon ?? this.icon,
       rawJson: rawJson ?? this.rawJson,
       items: items ?? this.items,
+      failureNote: failureNote ?? this.failureNote,
     );
   }
 

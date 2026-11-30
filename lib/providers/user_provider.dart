@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_api_service.dart';
 import '../services/media_api_service.dart';
 import '../services/api_client.dart';
+import '../services/socket_service.dart';
 import '../services/stores_api_service.dart';
 import '../services/user_profile_service.dart';
 
@@ -115,6 +116,10 @@ class UserProvider extends ChangeNotifier {
     _storeName = null;
     _storeAddress = null;
     _extractStoreInfo(user);
+    SocketService.instance.subscribeStore(_storeId);
+    final cp = user['customerProfile'];
+    final cid = (user['customerId'] ?? (cp is Map ? cp['customerId'] : null))?.toString();
+    SocketService.instance.subscribeCustomer(cid);
     notifyListeners();
   }
 
@@ -218,7 +223,12 @@ class UserProvider extends ChangeNotifier {
         if (addr != null && addr.toString().trim().isNotEmpty) {
           _localProfile.updateAddress(addr.toString().trim());
         }
+        final cid = (me['customerId'] ??
+                (customerProfile is Map ? customerProfile['customerId'] : null))
+            ?.toString();
+        SocketService.instance.subscribeCustomer(cid);
       }
+      SocketService.instance.subscribeStore(_storeId);
       _errorMessage = null;
     } catch (e) {
       if (session != _sessionRevision) return;

@@ -13,6 +13,7 @@ import '../providers/user_provider.dart';
 import '../services/api_client.dart';
 import '../services/orders_api_service.dart';
 import '../services/products_api_service.dart';
+import '../services/socket_service.dart';
 import '../widgets/sample_a.dart';
 import '../widgets/smart_order_tour.dart';
 import 'orders/widgets/payos_qr_payment_sheet.dart';
@@ -422,14 +423,29 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
 
   String get _storeId =>
       (widget.store['storeId'] ?? widget.store['id']).toString();
+  StreamSubscription<SocketEvent>? _catalogSub;
+  Timer? _catalogDebounce;
+
   @override
   void initState() {
     super.initState();
     _products = _load();
+    _catalogSub = SocketService.instance.catalogEvents.listen((evt) {
+      final sid = evt.payload['storeId']?.toString();
+      if (sid != null && sid.isNotEmpty && sid != _storeId) return;
+      _catalogDebounce?.cancel();
+      _catalogDebounce = Timer(const Duration(milliseconds: 350), () {
+        if (mounted) {
+          setState(() => _products = _load());
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
+    _catalogDebounce?.cancel();
+    _catalogSub?.cancel();
     _debounceTimer?.cancel();
     _searchCtrl.dispose();
     super.dispose();

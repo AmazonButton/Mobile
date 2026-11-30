@@ -774,9 +774,28 @@ class _OrderDetailContent extends StatelessWidget {
                 child: ACard(
                   color: SampleA.pale,
                   border: false,
-                  child: Text(
-                    OrderModel.lifecycleLabel(order.rawStatus),
-                    style: SampleA.body,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        OrderModel.lifecycleLabel(order.rawStatus),
+                        style: SampleA.body,
+                      ),
+                      if ((order.rawStatus == 'REJECTED' ||
+                              order.rawStatus == 'CANCELLED' ||
+                              order.rawStatus == 'DELIVERY_FAILED') &&
+                          order.failureNote != null &&
+                          order.failureNote!.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          'Lý do: ${order.failureNote!}',
+                          style: SampleA.caption.copyWith(
+                            color: const Color(0xFFB91C1C),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

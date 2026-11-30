@@ -70,33 +70,68 @@ class _HomeQuickShopShelfState extends State<HomeQuickShopShelf> {
     final goong = GoongService();
     final origin = address?.latitude != null && address?.longitude != null
         ? (address!.latitude!, address.longitude!)
-        : await goong
-            .geocode(address?.fullAddress ?? '')
-            .timeout(const Duration(milliseconds: 600), onTimeout: () => null);
+        : (address != null && address.fullAddress.trim().isNotEmpty)
+            ? await goong
+                .geocode(address.fullAddress)
+                .timeout(const Duration(milliseconds: 600), onTimeout: () => null)
+            : null;
 
-    if (origin != null) {
-      // Use existing store lat/lng immediately (0ms) and only geocode missing coords
-      await Future.wait(
-        stores.map((store) async {
-          try {
-            final lat = double.tryParse(store['latitude']?.toString() ?? '');
-            final lng = double.tryParse(store['longitude']?.toString() ?? '');
-            if (lat != null && lng != null) {
-              store['distanceKm'] = GoongService.distanceKm(origin, (lat, lng));
-              return;
+    if (stores.isNotEmpty &&
+        ((address?.id != null && address!.id.trim().isNotEmpty) || origin != null)) {
+      bool appliedBatch = false;
+      try {
+        final storeIds = stores
+            .map((s) => (s['storeId'] ?? s['id'])?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
+            .take(30)
+            .toList();
+        final batchRes = await StoresApiService().checkBatchDeliveryEligibility(
+          storeIds: storeIds,
+          addressId: address?.id,
+          latitude: origin?.$1,
+          longitude: origin?.$2,
+          requestKey: currentAddressKey,
+        );
+        final results = batchRes['results'];
+        if (results is List) {
+          final byStoreId = <String, Map<String, dynamic>>{};
+          for (final row in results.whereType<Map>()) {
+            final sid = row['storeId']?.toString();
+            if (sid != null && sid.isNotEmpty) {
+              byStoreId[sid] = Map<String, dynamic>.from(row);
             }
-            final addr = store['address']?.toString() ?? '';
-            if (addr.isNotEmpty) {
-              final point = await goong
-                  .geocode(addr)
-                  .timeout(const Duration(milliseconds: 600), onTimeout: () => null);
-              if (point != null) {
-                store['distanceKm'] = GoongService.distanceKm(origin, point);
-              }
+          }
+          for (final store in stores) {
+            final sid = (store['storeId'] ?? store['id'])?.toString() ?? '';
+            final match = byStoreId[sid];
+            if (match == null) continue;
+            final source = match['distanceSource']?.toString();
+            final meters = match['distanceMeters'];
+            store['distanceSource'] = source;
+            store['eligible'] = match['eligible'];
+            if (source == 'UNAVAILABLE' || meters is! num) {
+              store['distanceKm'] = null;
+              store['distanceUnavailable'] = true;
+            } else {
+              store['distanceKm'] = meters.toDouble() / 1000.0;
+              store['distanceUnavailable'] = false;
             }
-          } catch (_) {}
-        }),
-      );
+          }
+          appliedBatch = true;
+        }
+      } catch (_) {}
+
+      if (!appliedBatch && origin != null) {
+        for (final store in stores) {
+          final lat = double.tryParse(store['latitude']?.toString() ?? '');
+          final lng = double.tryParse(store['longitude']?.toString() ?? '');
+          if (lat != null && lng != null) {
+            store['distanceKm'] = GoongService.distanceKm(origin, (lat, lng));
+          } else {
+            store['distanceUnavailable'] = true;
+          }
+        }
+      }
 
       stores.sort(
         (a, b) => ((a['distanceKm'] as double?) ?? double.infinity).compareTo(
@@ -466,6 +501,16 @@ class _StoreCard extends StatelessWidget {
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: Color(0xFF64748B),
+                              ),
+                            ),
+                          ] else if (store['distanceUnavailable'] == true) ...[
+                            const SizedBox(width: 5),
+                            const Text(
+                              '• Chưa xác định khoảng cách',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF94A3B8),
                               ),
                             ),
                           ],

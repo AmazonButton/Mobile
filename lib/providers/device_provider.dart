@@ -1,4 +1,7 @@
 import 'dart:async';
+import '../services/api_client.dart';
+import '../services/order_updates.dart';
+import '../services/socket_service.dart';
 import '../services/stock_service.dart';
 import 'package:flutter/material.dart';
 import '../models/button_product_model.dart';
@@ -12,6 +15,10 @@ class DeviceProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _errorMessage;
   Future<void>? _inFlightLoad;
+  StreamSubscription<SocketEvent>? _deviceEventsSub;
+  StreamSubscription<void>? _sessionEndSub;
+  Timer? _refreshDebounce;
+  bool _disposed = false;
 
   DeviceProvider({
     DevicesApiService? apiService,
@@ -232,8 +239,32 @@ class DeviceProvider extends ChangeNotifier {
     return res;
   }
 
+  /// Đăng ký lắng nghe sự kiện thiết bị realtime qua Socket.IO
+  void startLiveUpdates() {
+    if (_deviceEventsSub != null) return;
+    _sessionEndSub = OrderUpdates.sessionEnds.listen((_) => reset());
+    _deviceEventsSub = SocketService.instance.deviceEvents.listen((_) {
+      _refreshDebounce?.cancel();
+      _refreshDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (!_disposed && ApiClient().isAuthenticated) {
+          loadDevices();
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _refreshDebounce?.cancel();
+    _deviceEventsSub?.cancel();
+    _sessionEndSub?.cancel();
+    super.dispose();
+  }
+
   /// Xóa dữ liệu thiết bị khi đăng xuất hoặc đổi tài khoản
   void reset() {
+    _refreshDebounce?.cancel();
     _inFlightLoad = null;
     _devices = [];
     _isLoading = false;

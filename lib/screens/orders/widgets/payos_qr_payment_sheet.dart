@@ -13,6 +13,7 @@ import '../../../providers/order_provider.dart';
 import '../../../services/notification_service.dart';
 import '../../../services/payments_api_service.dart';
 import '../../../services/api_client.dart';
+import '../../../services/socket_service.dart';
 import 'order_status_views.dart';
 
 /// Modal Bottom Sheet hiển thị mã VietQR PayOS và thông tin thanh toán trực tiếp
@@ -61,6 +62,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
 
   Timer? _pollingTimer;
   int _pollingAttempts = 0;
+  StreamSubscription<Map<String, dynamic>>? _socketPaymentSub;
 
   @override
   void initState() {
@@ -86,6 +88,24 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
         markSuccess();
       }
     };
+    _socketPaymentSub = SocketService.instance.paymentConfirmedEvents.listen((
+      payload,
+    ) {
+      final orderObj = payload['order'];
+      final pOrderId =
+          (payload['orderId'] ??
+                  (orderObj is Map ? orderObj['orderId'] ?? orderObj['id'] : null))
+              ?.toString();
+      final pOrderCode =
+          (payload['orderCode'] ??
+                  (orderObj is Map ? orderObj['orderCode'] : null))
+              ?.toString();
+      if (pOrderId == widget.order.id ||
+          pOrderId == widget.order.orderCode ||
+          pOrderCode == widget.order.orderCode) {
+        markSuccess();
+      }
+    });
   }
 
   Future<void> _pollOnce() async {
@@ -129,6 +149,7 @@ class _PayosQrPaymentSheetState extends State<PayosQrPaymentSheet>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pollingTimer?.cancel();
+    _socketPaymentSub?.cancel();
     if (NotificationService.onPaymentConfirmed != null) {
       NotificationService.onPaymentConfirmed = null;
     }

@@ -51,10 +51,12 @@ class ApiClient {
   String? _accessToken;
   String? _refreshToken;
   bool _isInitialized = false;
+  final _tokenChangesController = StreamController<String?>.broadcast();
 
   String? get accessToken => _accessToken;
   String? get refreshToken => _refreshToken;
   bool get isAuthenticated => _accessToken != null && _accessToken!.isNotEmpty;
+  Stream<String?> get tokenChanges => _tokenChangesController.stream;
 
   /// Nạp token từ SharedPreferences khi khởi động ứng dụng
   Future<void> init({bool force = false}) async {
@@ -84,6 +86,7 @@ class ApiClient {
         await prefs.setString(_prefRefreshTokenKey, refreshToken);
       }
     } catch (_) {}
+    _tokenChangesController.add(_accessToken);
   }
 
   /// Xóa sạch token khỏi RAM và SharedPreferences khi đăng xuất
@@ -92,6 +95,7 @@ class ApiClient {
     _refreshToken = null;
     _isInitialized = false;
     OrderUpdates.endSession();
+    _tokenChangesController.add(null);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_prefAccessTokenKey);
@@ -236,6 +240,9 @@ class ApiClient {
       await ensureAuthenticated();
     }
   }
+
+  /// Làm mới phiên đăng nhập một lần qua refresh token (dùng cho cả HTTP 401 và Socket.IO).
+  Future<bool> refreshSession() => _handle401Refresh();
 
   /// Xử lý refresh token khi gặp mã lỗi 401 Unauthorized.
   /// Sử dụng Completer để chặn các request đồng thời gọi trùng lặp refresh API.

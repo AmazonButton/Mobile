@@ -626,6 +626,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                                   deviceId: widget.deviceId!,
                                   defaultBinUrl: '${_otaRelease!['binUrl'] ?? ''}',
                                   targetVersion: '${_otaRelease!['version'] ?? ''}',
+                                  defaultIpAddress: device?.ipAddress,
                                 ),
                                 child: const Text('Cập nhật'),
                               ),

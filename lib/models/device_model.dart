@@ -23,6 +23,8 @@ class DeviceModel {
   final String? inventoryState;
   final String? rentalId;
   final String? rentalStatus;
+  final String? ipAddress;
+  final String? firmwareVersion;
 
   String? get orderRestriction {
     if (inventoryState == 'RETURN_IN_TRANSIT') {
@@ -59,6 +61,8 @@ class DeviceModel {
     this.inventoryState,
     this.rentalId,
     this.rentalStatus,
+    this.ipAddress,
+    this.firmwareVersion,
   });
 
   /// Backward-compatible alias for room
@@ -109,6 +113,8 @@ class DeviceModel {
     String? inventoryState,
     String? rentalId,
     String? rentalStatus,
+    String? ipAddress,
+    String? firmwareVersion,
   }) {
     return DeviceModel(
       productId: productId ?? this.productId,
@@ -130,6 +136,8 @@ class DeviceModel {
       inventoryState: inventoryState ?? this.inventoryState,
       rentalId: rentalId ?? this.rentalId,
       rentalStatus: rentalStatus ?? this.rentalStatus,
+      ipAddress: ipAddress ?? this.ipAddress,
+      firmwareVersion: firmwareVersion ?? this.firmwareVersion,
     );
   }
 
@@ -292,6 +300,8 @@ class DeviceModel {
           json['storeId']?.toString() ?? json['store']?['storeId']?.toString(),
       storeName:
           json['store']?['name']?.toString() ?? json['storeName']?.toString(),
+      ipAddress: json['ipAddress']?.toString(),
+      firmwareVersion: json['firmwareVersion']?.toString(),
     );
   }
 

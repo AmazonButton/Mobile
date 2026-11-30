@@ -7,12 +7,14 @@ class OtaUpdateSheet extends StatefulWidget {
   final String deviceId;
   final String defaultBinUrl;
   final String targetVersion;
+  final String? defaultIpAddress;
 
   const OtaUpdateSheet({
     super.key,
     required this.deviceId,
     this.defaultBinUrl = '',
     this.targetVersion = '',
+    this.defaultIpAddress,
   });
 
   static Future<void> show(
@@ -20,6 +22,7 @@ class OtaUpdateSheet extends StatefulWidget {
     required String deviceId,
     String defaultBinUrl = '',
     String targetVersion = '',
+    String? defaultIpAddress,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -32,6 +35,7 @@ class OtaUpdateSheet extends StatefulWidget {
         deviceId: deviceId,
         defaultBinUrl: defaultBinUrl,
         targetVersion: targetVersion,
+        defaultIpAddress: defaultIpAddress,
       ),
     );
   }
@@ -51,9 +55,13 @@ class _OtaUpdateSheetState extends State<OtaUpdateSheet> {
   @override
   void initState() {
     super.initState();
-    _hostCtrl = TextEditingController(
-      text: 'http://${widget.deviceId.trim().toLowerCase()}.local',
-    );
+    final cleanIp = widget.defaultIpAddress?.trim() ?? '';
+    final defaultHost = cleanIp.isNotEmpty
+        ? (cleanIp.startsWith('http://') || cleanIp.startsWith('https://')
+            ? cleanIp
+            : 'http://$cleanIp')
+        : 'http://${widget.deviceId.trim().toLowerCase()}.local';
+    _hostCtrl = TextEditingController(text: defaultHost);
     _urlCtrl = TextEditingController(text: widget.defaultBinUrl);
   }
 

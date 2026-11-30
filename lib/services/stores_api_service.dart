@@ -49,6 +49,43 @@ class StoresApiService {
     return response['data'] ?? response;
   }
 
+  /// Kiểm tra khoảng cách giao hàng hàng loạt qua BE (dùng /orders/... khi đã đăng nhập, /stores/... cho khách vãng lai)
+  Future<Map<String, dynamic>> checkBatchDeliveryEligibility({
+    required List<String> storeIds,
+    String? addressId,
+    double? latitude,
+    double? longitude,
+    String? requestKey,
+  }) async {
+    final cleanIds = storeIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(30)
+        .toList();
+    if (cleanIds.isEmpty) {
+      return const {'results': []};
+    }
+
+    final isAuthed = _client.isAuthenticated;
+    final endpoint = isAuthed
+        ? '/orders/delivery-eligibility/batch'
+        : '/stores/delivery-eligibility/batch';
+    final body = <String, dynamic>{'storeIds': cleanIds};
+    if (isAuthed && addressId != null && addressId.trim().isNotEmpty) {
+      body['addressId'] = addressId.trim();
+    } else if (latitude != null && longitude != null) {
+      body['latitude'] = latitude;
+      body['longitude'] = longitude;
+    }
+    if (requestKey != null && requestKey.trim().isNotEmpty) {
+      body['requestKey'] = requestKey.trim();
+    }
+
+    final response = await _client.post(endpoint, body: body);
+    final data = response['data'] ?? response;
+    return data is Map ? Map<String, dynamic>.from(data) : const {'results': []};
+  }
+
   /// Danh sách các gói thuê nút bấm thông minh
   Future<List<dynamic>> getRentalPackages() async {
     final response = await _client.get(ApiConfig.rentalPackages);

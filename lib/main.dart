@@ -48,6 +48,7 @@ void main() async {
   }
   // Read cached tokens locally (<5ms) so first frame paints immediately
   await ApiClient().init();
+  SocketService.instance.init();
   runApp(const SmartOrderButtonApp());
   // Initialize Firebase & FCM asynchronously without blocking app startup
   _initFirebaseInBackground();
@@ -60,7 +61,7 @@ class SmartOrderButtonApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => DeviceProvider()),
+        ChangeNotifierProvider(create: (_) => DeviceProvider()..startLiveUpdates()),
         ChangeNotifierProvider(
           create: (_) => OrderProvider()..startLiveUpdates(),
         ),

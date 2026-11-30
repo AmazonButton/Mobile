@@ -172,7 +172,7 @@ class OrderProvider extends ChangeNotifier with WidgetsBindingObserver {
     _sessionEnds = OrderUpdates.sessionEnds.listen((_) => reset());
     _updates = (events ?? OrderUpdates.events).listen((_) {
       _updateTimer?.cancel();
-      _updateTimer = Timer(const Duration(milliseconds: 250), () {
+      _updateTimer = Timer(const Duration(milliseconds: 50), () {
         if (!_disposed && ApiClient().isAuthenticated) {
           loadOrders(silent: true, preservePages: true);
         }

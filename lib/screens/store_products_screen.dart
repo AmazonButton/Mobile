@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../services/api_client.dart';
 import '../services/media_api_service.dart';
 import '../services/merchant_api_service.dart';
 import '../services/products_api_service.dart';
+import '../services/socket_service.dart';
 import '../services/stores_api_service.dart';
 import '../widgets/app_motion.dart';
 import '../widgets/sample_a.dart';
@@ -34,11 +36,30 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
   String? _error;
   String _search = '';
   String _stockFilter = 'ALL'; // ALL, IN_STOCK, LOW, OUT
+  StreamSubscription<SocketEvent>? _catalogSub;
+  Timer? _catalogDebounce;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadProducts());
+    _catalogSub = SocketService.instance.catalogEvents.listen((evt) {
+      final sid = evt.payload['storeId']?.toString();
+      if (sid != null && sid.isNotEmpty && _storeId != null && sid != _storeId) {
+        return;
+      }
+      _catalogDebounce?.cancel();
+      _catalogDebounce = Timer(const Duration(milliseconds: 350), () {
+        if (mounted) _loadProducts();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _catalogDebounce?.cancel();
+    _catalogSub?.cancel();
+    super.dispose();
   }
 
   Future<String?> _resolveStoreId() async {
