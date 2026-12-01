@@ -80,6 +80,7 @@ flutter:
     - assets/
     - assets/illustrations/
     - assets/sample_a/
+    - shorebird.yaml
   fonts:
     - family: SampleA Vietnam
       fonts:

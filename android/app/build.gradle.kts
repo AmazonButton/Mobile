@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.example.smart_order_button"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
