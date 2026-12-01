@@ -17,9 +17,11 @@ import '../providers/order_provider.dart';
 import '../services/services.dart';
 import 'address/address_list_screen.dart';
 import 'admin_hub_screen.dart';
+import 'admin_cashflow_screen.dart';
 import 'login_screen.dart';
 import 'main_layout.dart';
 import 'store_operations_hub_screen.dart';
+import 'store_cashflow_screen.dart';
 import 'store_wallet_screen.dart';
 import 'system_staff/system_staff_returns_screen.dart';
 import 'system_staff/system_staff_warranty_screen.dart';
@@ -548,7 +550,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.barChart3,
-                        title: 'Thống kê & Cửa hàng của tôi',
+                        title: 'Chi tiêu & Hoàn tiền',
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute<void>(
@@ -618,6 +620,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         },
                       ),
                     ] else if (isStoreOwner) ...[
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.chartNoAxesCombined,
+                        iconColor: const Color(0xFF047857),
+                        title: 'Thống kê dòng tiền cửa hàng',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const StoreCashflowScreen(),
+                          ),
+                        ),
+                      ),
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.wallet,
@@ -710,6 +724,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () => MainLayout.switchToTab(context, 3),
                       ),
                     ] else if (isAdmin) ...[
+                      rowDivider,
+                      _menuRow(
+                        icon: LucideIcons.chartNoAxesCombined,
+                        iconColor: const Color(0xFF4338CA),
+                        title: 'Thống kê tài chính nền tảng',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminCashflowScreen(),
+                          ),
+                        ),
+                      ),
                       rowDivider,
                       _menuRow(
                         icon: LucideIcons.shield,
