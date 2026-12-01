@@ -140,6 +140,215 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
     );
   }
 
+  Widget _buildHeroShowcase(({
+    IconData icon,
+    String badge,
+    String title,
+    String subtitle,
+    Color accent,
+    Color softBg,
+  }) current) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0A4D7A), Color(0xFF0E6BA8), Color(0xFF1D84C6)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.radio, size: 13, color: Color(0xFFBAE6FD)),
+                    SizedBox(width: 6),
+                    Text(
+                      'SMART ORDER BUTTON',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        color: Colors.white,
+                        fontFamily: SignupTheme.fontFamily,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: const Color(0xFF34D399).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.circleCheck, size: 11, color: Color(0xFF6EE7B7)),
+                    SizedBox(width: 4),
+                    Text(
+                      'IoT Ready',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFA7F3D0),
+                        fontFamily: SignupTheme.fontFamily,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              // Tactile Physical Smart Button Visual
+              Container(
+                width: 82,
+                height: 82,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.10),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white,
+                    border: Border.all(
+                      color: const Color(0xFFE0F2FE),
+                      width: 3,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(current.icon, size: 22, color: const Color(0xFF0E6BA8)),
+                      const SizedBox(height: 2),
+                      Container(
+                        width: 16,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: current.accent,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      current.badge,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFBAE6FD),
+                        fontFamily: SignupTheme.fontFamily,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Nước · Gas · Nhu yếu phẩm',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1.25,
+                        fontFamily: SignupTheme.fontFamily,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Bấm nút vật lý tại nhà hoặc đặt nhanh trên app chỉ trong 1 chạm.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.38,
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontFamily: SignupTheme.fontFamily,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              _buildHeroStatChip(LucideIcons.bluetooth, 'BLE 30s'),
+              const SizedBox(width: 8),
+              _buildHeroStatChip(LucideIcons.shieldCheck, '60s hủy nhầm'),
+              const SizedBox(width: 8),
+              _buildHeroStatChip(LucideIcons.truck, 'Freeship 5km'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroStatChip(IconData icon, String label) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 12.5, color: const Color(0xFFE0F2FE)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontFamily: SignupTheme.fontFamily,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = _slides[_slideIndex.clamp(0, _slides.length - 1)];
@@ -156,7 +365,12 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Spacer(flex: 1),
+                  const SizedBox(height: 12),
+                  StaggeredReveal(
+                    index: 0,
+                    child: _buildHeroShowcase(current),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Title & Subtitle
                   const StaggeredReveal(
