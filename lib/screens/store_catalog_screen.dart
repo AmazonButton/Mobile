@@ -346,11 +346,16 @@ class _StoreCatalogScreenState extends State<StoreCatalogScreen> {
                                 final res = await OrdersApiService()
                                     .createStorefrontOrder(body: body);
                                 if (!mounted) return;
-                                final orderData = res['order'] is Map
+                                final rawPayload = res['data'] is Map
                                     ? Map<String, dynamic>.from(
-                                        res['order'] as Map,
+                                        res['data'] as Map,
                                       )
                                     : res;
+                                final orderData = rawPayload['order'] is Map
+                                    ? Map<String, dynamic>.from(
+                                        rawPayload['order'] as Map,
+                                      )
+                                    : rawPayload;
                                 setState(() {
                                   _cartQty.clear();
                                   _cartItems.clear();

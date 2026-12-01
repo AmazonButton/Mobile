@@ -380,6 +380,13 @@ class _ConnectDeviceSheetState extends State<ConnectDeviceSheet> {
             ? 'Đã đọc mã thật $verifiedId qua Bluetooth và đối chiếu thành công trên hệ thống.'
             : 'Đã tìm thấy nút $verifiedId trên hệ thống. Xác nhận cấu hình để hoàn tất.';
       });
+      if (viaBle && !_wifiConfigured) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_wifiConfigured) {
+            _openWifiProvisioning();
+          }
+        });
+      }
     } catch (e) {
       widget.tour?.setBusy(false);
       if (mounted) {
