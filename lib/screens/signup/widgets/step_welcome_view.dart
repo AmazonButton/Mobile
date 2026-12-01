@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../widgets/app_motion.dart';
-import '../../../widgets/auth_guide.dart';
 import 'signup_theme.dart';
 import 'signup_ui_components.dart';
 
@@ -30,8 +29,6 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
       badge: 'Đặt hàng 1 chạm',
       title: 'Một nút nhấn nhỏ. Kết nối thật dễ.',
       subtitle: 'Bấm nhẹ nút vật lý là giao nước, gas tận cửa trong 15–25 phút.',
-      mascotMsg: 'Xin chào! Mình sẽ đồng hành cùng bạn.',
-      mood: GuideMood.welcome,
       accent: Color(0xFF0E6BA8),
       softBg: Color(0xFFE0F2FE),
     ),
@@ -40,8 +37,6 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
       badge: 'Ghép BLE 30 giây',
       title: 'Tự động tìm nút & nạp Wi-Fi nhanh.',
       subtitle: 'Nhấn giữ nút 5 giây, kết nối Bluetooth trực tiếp không cần cài phức tạp.',
-      mascotMsg: 'Ghép Bluetooth và nạp Wi-Fi cực nhanh!',
-      mood: GuideMood.guiding,
       accent: Color(0xFF2563EB),
       softBg: Color(0xFFEFF6FF),
     ),
@@ -50,8 +45,6 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
       badge: 'An toàn & Đổi mới 1-1',
       title: 'Bảo mật IoT chuẩn HMAC-SHA256.',
       subtitle: 'Cửa sổ 60s hủy đơn nếu bấm nhầm, đại lý chính hãng freeship 5km.',
-      mascotMsg: 'An tâm tuyệt đối, bấm là giao ngay!',
-      mood: GuideMood.happy,
       accent: Color(0xFF059669),
       softBg: Color(0xFFECFDF5),
     ),
@@ -62,8 +55,6 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
     String badge,
     String title,
     String subtitle,
-    String mascotMsg,
-    GuideMood mood,
     Color accent,
     Color softBg,
   }) slide) {
@@ -166,15 +157,6 @@ class _StepWelcomeViewState extends State<StepWelcomeView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Spacer(flex: 1),
-                  StaggeredReveal(
-                    index: 0,
-                    child: AuthGuide(
-                      large: true,
-                      mood: current.mood,
-                      message: current.mascotMsg,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
 
                   // Title & Subtitle
                   const StaggeredReveal(
